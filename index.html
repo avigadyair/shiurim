@@ -51,6 +51,7 @@ h1{font:700 clamp(40px,9vw,64px)/.9 Karantina,"Frank Ruhl Libre",serif;margin:0;
 .searchbox{position:relative;z-index:1;margin:18px 0 0;display:flex;align-items:center;background:var(--card);border-radius:999px;padding:6px 8px 6px 6px;box-shadow:0 10px 0 -4px #0000001f}
 .searchbox svg{width:22px;height:22px;margin:0 12px 0 6px;color:var(--clay);flex:none}
 .searchbox input{flex:1;border:0;background:none;font-size:18px;padding:10px 0;color:var(--ink);outline:none}
+input[type=search]::-webkit-search-cancel-button{display:none}
 .searchbox .clr{border:0;background:var(--paper2);border-radius:50%;width:36px;height:36px;display:none}
 .searchbox.has .clr{display:block}
 .under{position:relative;z-index:1;display:flex;gap:8px;overflow-x:auto;padding:14px 0 20px;scrollbar-width:none}
@@ -119,9 +120,8 @@ h2.sec small{font:400 14px Rubik,sans-serif;color:var(--mute)}
 .tree ul{padding-inline-start:16px;margin-inline-start:10px;border-inline-start:2px dotted var(--line)}
 .tree summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;padding:2px 0}
 .tree summary::-webkit-details-marker{display:none}
-.tree summary::before{content:"";width:9px;height:9px;border-inline-end:2.5px solid var(--clay);border-bottom:2.5px solid var(--clay);transform:rotate(135deg);transition:transform .15s;margin:0 4px;flex:none}
-[dir=rtl] .tree summary::before{transform:rotate(135deg)}
-.tree details[open]>summary::before{transform:rotate(45deg)}
+.tree summary::before{content:"‹";width:18px;flex:none;text-align:center;color:var(--clay);font-weight:700;font-size:20px;line-height:1;transition:transform .15s}
+.tree details[open]>summary::before{transform:rotate(-90deg)}
 .tree .leaf{padding-inline-start:21px}
 .tree button{border:0;background:none;padding:6px 10px;border-radius:999px;text-align:start;display:inline-flex;gap:8px;align-items:center}
 .tree button:hover{background:var(--paper2)}
@@ -403,11 +403,14 @@ function parseQuery(q){
   const short = k.replace(/ /g,'').length <= 3;
   const r = ' '+rest+' ';
   const okWord = short ? (new RegExp(' (פרשת |מסכת |ספר |מגילת )?'+k+' ').test(r) && (r.trim() === k || /פרשת|מסכת|ספר|מגילת/.test(r) || rest.trim().split(' ').length <= 2)) : r.includes(' '+k+' ');
-  if (okWord){ P.books.push(b); rest = r.replace(new RegExp(' (פרשת |מסכת |ספר |מגילת )?'+k+' '),' '); }
+  if (okWord){ P.books.push(b); P.labels = P.labels || new Map(); P.labels.set(b, k !== norm(b.name).trim() && !b.keys.slice(1).every(()=>false) ? k : b.name); rest = r.replace(new RegExp(' (פרשת |מסכת |ספר |מגילת )?'+k+' '),' '); }
  }
  // סוג
  for (const [w,t] of Object.entries(TYPE_WORDS)){ const k = norm(w).trim(); if ((' '+rest+' ').includes(' '+k+' ')){ P.types.push(t); rest = (' '+rest+' ').replace(' '+k+' ',' '); } }
  P.words = rest.split(' ').filter(w => w && !STOP.has(w));
+ // פרשה / מסכת מסוימת בתוך ספר: מחפשים גם את המילה עצמה
+ P.exact = [];
+ if (P.labels) for (const [b,l] of P.labels) if (l !== norm(b.name).trim() && l !== b.name) P.exact.push(l);
  return P;
 }
 function matchFile(f, P){
@@ -419,6 +422,7 @@ function matchFile(f, P){
   if (!P.books.some(b => f.books.includes(b))) return 0;
   score += 4;
  }
+ for (const x of (P.exact||[])){ if (!hasWord(f.hay, x)) return 0; score += 2; }
  for (const w of P.words){
   if (f.nname.includes(w)) score += 3;
   else if (f.hay.includes(w)) score += 1;
@@ -541,7 +545,7 @@ function renderSearch(v){
  const und = $('#und');
  const chips = [];
  P.ravs.forEach(r => chips.push(['rav','רב',r]));
- P.books.forEach(b => chips.push(['book','ספר',b.name]));
+ P.books.forEach(b => { const l = P.labels && P.labels.get(b); const isAlias = l && l !== norm(b.name).trim() && l !== b.name; chips.push(['book', isAlias ? b.name : 'ספר', isAlias ? l : b.name]); });
  P.topics.forEach(t => chips.push(['topic','נושא',t]));
  P.types.forEach(t => chips.push(['type','סוג',{a:'שמע',v:'וידאו',p:'PDF'}[t]]));
  if (chips.length) und.innerHTML = `<span class="note">הבנתי שאתה מחפש:</span>` + chips.map(c => `<span class="chip ${c[0]}"><i>${c[1]}</i><b>${esc(c[2])}</b></span>`).join('') + (P.words.length ? `<span class="chip free"><i>מילים</i><b>${esc(P.words.join(' '))}</b></span>` : '');
