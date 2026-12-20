@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>מאגר שיעורים</title>
+<meta name="description" content="מאגר שיעורי תורה של רבנים רבים – חיפוש לפי רב, נושא וספר, עם נגן.">
+<meta property="og:title" content="מאגר שיעורים">
+<meta property="og:description" content="אלפי שיעורים של רבנים רבים – חיפוש חכם לפי רב, נושא וספר, ונגן נוח.">
+<meta property="og:image" content="https://avigadyair.github.io/shiurim/icon-512.png">
+<meta property="og:locale" content="he_IL">
+<meta name="theme-color" content="#24413f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Karantina:wght@700&family=Rubik:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<script src="books.js"></script>
+<script src="https://avigadyair.github.io/apps-hub/hub.js" data-app="shiurim" defer></script>
+<style>
+:root{
+ --paper:#f6efe2; --paper2:#efe4cf; --card:#fffaf1; --ink:#22302e; --mute:#6c706a;
+ --pine:#24413f; --pine2:#2f5551; --clay:#c4623a; --clay2:#e07c4f; --sun:#e8b04a; --sage:#9db59a; --line:#e3d6bd;
+ --r:22px; --r2:14px;
+}
+@media (prefers-color-scheme:dark){:root{
+ --paper:#1a2120; --paper2:#222b29; --card:#253030; --ink:#efe8db; --mute:#a9ada3; --line:#34413f; --pine:#18302e; --pine2:#2c4a46;
+}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Rubik,"Segoe UI",Arial,sans-serif;padding-bottom:calc(130px + env(safe-area-inset-bottom));overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- ראש ---------- */
+header{background:var(--pine);color:#f6efe2;padding:calc(18px + env(safe-area-inset-top)) 0 0;position:relative;overflow:hidden;border-radius:0 0 36px 36px}
+header::before{content:"";position:absolute;inset-inline-start:-80px;top:-120px;width:320px;height:320px;border-radius:50%;background:var(--pine2);opacity:.7}
+header::after{content:"";position:absolute;inset-inline-end:-60px;bottom:-90px;width:220px;height:220px;border-radius:50%;border:26px solid #e8b04a22}
+.top{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;flex:1}
+.brand svg{width:58px;height:58px;flex:none}
+h1{font:700 clamp(40px,9vw,64px)/.9 Karantina,"Frank Ruhl Libre",serif;margin:0;letter-spacing:.5px}
+.tag{font-size:14px;color:#cfdcd6;margin-top:2px}
+.iconbtn{background:#ffffff18;border:0;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;color:#f6efe2;flex:none}
+.iconbtn svg{width:22px;height:22px}
+.iconbtn.on{background:var(--sun);color:var(--pine)}
+.searchbox{position:relative;z-index:1;margin:18px 0 0;display:flex;align-items:center;background:var(--card);border-radius:999px;padding:6px 8px 6px 6px;box-shadow:0 10px 0 -4px #0000001f}
+.searchbox svg{width:22px;height:22px;margin:0 12px 0 6px;color:var(--clay);flex:none}
+.searchbox input{flex:1;border:0;background:none;font-size:18px;padding:10px 0;color:var(--ink);outline:none}
+.searchbox .clr{border:0;background:var(--paper2);border-radius:50%;width:36px;height:36px;display:none}
+.searchbox.has .clr{display:block}
+.under{position:relative;z-index:1;display:flex;gap:8px;overflow-x:auto;padding:14px 0 20px;scrollbar-width:none}
+.under::-webkit-scrollbar{display:none}
+.pill{flex:none;border:2px solid #f6efe244;background:none;color:#f6efe2;border-radius:999px;padding:7px 16px;font-weight:500;min-height:40px;white-space:nowrap}
+.pill[aria-pressed=true]{background:#f6efe2;color:var(--pine);border-color:#f6efe2}
+.stat{position:relative;z-index:1;font-size:13px;color:#b9cbc4;padding-bottom:14px;margin-top:-8px}
+
+/* ---------- הבנה של החיפוש ---------- */
+.understood{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 4px;font-size:15px}
+.understood:empty{display:none}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 8px 6px 14px;font-weight:500;border:0;background:var(--paper2)}
+.chip i{font-style:normal;font-size:12px;opacity:.75}
+.chip b{font-weight:700}
+.chip .x{width:24px;height:24px;border-radius:50%;background:#0000000f;display:grid;place-items:center;font-size:15px;line-height:1}
+.chip.rav{background:#f4d9c9;color:#6b2c12}.chip.book{background:#dde7d2;color:#2c4423}.chip.topic{background:#f6e3b4;color:#5d430c}.chip.type{background:#d8e3e9;color:#1f3b4b}.chip.free{background:var(--paper2)}
+@media (prefers-color-scheme:dark){.chip.rav,.chip.book,.chip.topic,.chip.type{filter:brightness(.85)}}
+
+/* ---------- רשתות ---------- */
+h2.sec{font:700 30px/1 Karantina,"Frank Ruhl Libre",serif;margin:26px 0 12px;display:flex;align-items:baseline;gap:10px;letter-spacing:.3px}
+h2.sec small{font:400 14px Rubik,sans-serif;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.tile{position:relative;text-align:start;background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:14px 16px;min-height:86px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;transition:transform .12s,border-color .12s}
+.tile:hover{transform:translateY(-2px) rotate(-.4deg);border-color:var(--clay2)}
+.tile b{font-size:16.5px;line-height:1.25;font-weight:500}
+.tile small{color:var(--mute);font-size:13px}
+.tile .dot{position:absolute;inset-inline-end:12px;top:12px;width:12px;height:12px;border-radius:50%}
+.tile .lock{position:absolute;inset-inline-end:10px;top:10px;font-size:13px}
+.topics .tile{min-height:70px;border:0;color:#fff}
+.topics .tile small{color:#ffffffcc}
+
+/* ---------- רשימת שיעורים ---------- */
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 8px;color:var(--mute);font-size:14px;flex-wrap:wrap}
+.bar select{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:18px 0 0;font-size:15px}
+.crumbs button{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px 12px}
+.crumbs span{color:var(--mute)}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r2);padding:10px 12px;border:2px solid transparent}
+.row.now{border-color:var(--clay2)}
+.play{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--pine);color:#f6efe2;display:grid;place-items:center}
+.play svg{width:20px;height:20px}
+.row.t-p .play{background:var(--clay)}.row.t-v .play{background:#3f6f8b}.row.t-d .play{background:#7a6a3b}
+.meta{flex:1;display:flex;flex-direction:column;gap:2px}
+.meta b{font-weight:500;line-height:1.3;word-break:break-word}
+.meta small{color:var(--mute);font-size:13px;line-height:1.35}
+.meta small button{border:0;background:none;padding:0;color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+.prog{height:4px;border-radius:4px;background:var(--paper2);overflow:hidden;margin-top:4px}
+.prog i{display:block;height:100%;background:var(--sun)}
+.fav{flex:none;border:0;background:none;width:40px;height:40px;border-radius:50%;color:var(--mute)}
+.fav[aria-pressed=true]{color:var(--clay)}
+.fav svg{width:22px;height:22px}
+.more{display:block;margin:16px auto;border:2px solid var(--line);background:var(--card);border-radius:999px;padding:10px 26px;font-weight:500}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.empty b{display:block;font:700 30px Karantina,serif;color:var(--ink);margin-bottom:6px}
+
+/* ---------- מגירת ספרים ---------- */
+.sheet{position:fixed;inset:0;background:#0006;z-index:20;display:none}
+.sheet.open{display:block}
+.panel{position:absolute;inset-block:0;inset-inline-start:0;width:min(420px,92vw);background:var(--paper);padding:20px 16px 120px;overflow:auto;border-radius:0 28px 28px 0;box-shadow:0 0 40px #0005}
+[dir=rtl] .panel{border-radius:28px 0 0 28px}
+.panel h3{font:700 34px/1 Karantina,serif;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.panel h3 button{border:0;background:var(--paper2);border-radius:50%;width:42px;height:42px;font-size:22px}
+.panel input{width:100%;border:2px solid var(--line);background:var(--card);border-radius:999px;padding:10px 16px;margin-bottom:12px}
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree ul{padding-inline-start:16px;margin-inline-start:10px;border-inline-start:2px dotted var(--line)}
+.tree summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;padding:2px 0}
+.tree summary::-webkit-details-marker{display:none}
+.tree summary::before{content:"";width:9px;height:9px;border-inline-end:2.5px solid var(--clay);border-bottom:2.5px solid var(--clay);transform:rotate(135deg);transition:transform .15s;margin:0 4px;flex:none}
+[dir=rtl] .tree summary::before{transform:rotate(135deg)}
+.tree details[open]>summary::before{transform:rotate(45deg)}
+.tree .leaf{padding-inline-start:21px}
+.tree button{border:0;background:none;padding:6px 10px;border-radius:999px;text-align:start;display:inline-flex;gap:8px;align-items:center}
+.tree button:hover{background:var(--paper2)}
+.tree button small{color:var(--mute);font-size:12px;background:var(--paper2);border-radius:999px;padding:0 7px}
+.tree .zero{opacity:.45}
+.tree details>summary button{font-weight:700}
+
+/* ---------- נגן ---------- */
+#player{position:fixed;inset-inline:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:15;background:var(--pine);color:#f6efe2;border-radius:28px;padding:10px 14px 12px;box-shadow:0 14px 40px #0006;display:none;max-width:860px;margin:0 auto}
+#player.on{display:block}
+.pl1{display:flex;align-items:center;gap:10px}
+.pl1 .t{flex:1;line-height:1.25}
+.pl1 .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl1 .t small{color:#bcd0c9;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.pbtn{border:0;background:#ffffff1a;color:#f6efe2;border-radius:50%;width:42px;height:42px;display:grid;place-items:center;flex:none;font-size:13px;font-weight:700}
+.pbtn svg{width:20px;height:20px}
+.pbtn.big{width:52px;height:52px;background:var(--sun);color:var(--pine)}
+.pbtn.big svg{width:24px;height:24px}
+.pl2{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#bcd0c9;direction:ltr}
+.pl2 input{flex:1;accent-color:var(--sun)}
+#speed{border-radius:999px;width:auto;padding:0 10px;height:30px}
+
+/* ---------- חלון תצוגה ---------- */
+#viewer{position:fixed;inset:0;z-index:30;background:#000c;display:none;flex-direction:column}
+#viewer.on{display:flex}
+#viewer .vh{display:flex;gap:8px;align-items:center;padding:10px 12px;color:#fff}
+#viewer .vh b{flex:1;font-weight:500}
+#viewer .vh a,#viewer .vh button{border:0;background:#ffffff22;color:#fff;border-radius:999px;padding:8px 14px;text-decoration:none}
+#viewer iframe{flex:1;border:0;background:#fff;border-radius:18px 18px 0 0}
+
+/* ---------- הגדרות ---------- */
+dialog{border:0;border-radius:26px;background:var(--card);color:var(--ink);padding:22px;max-width:min(420px,92vw)}
+dialog::backdrop{background:#0006}
+dialog h3{font:700 32px/1 Karantina,serif;margin:0 0 10px}
+dialog input{width:100%;border:2px solid var(--line);background:var(--paper);border-radius:999px;padding:10px 16px;margin:10px 0}
+dialog .row2{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+dialog .row2 button{border:0;border-radius:999px;padding:9px 18px;background:var(--paper2)}
+dialog .row2 .go{background:var(--pine);color:#f6efe2}
+.note{font-size:14px;color:var(--mute)}
+.toast{position:fixed;top:16px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:999px;z-index:40;opacity:0;transform:translateY(-20px);transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.skel{height:64px;border-radius:var(--r2);background:linear-gradient(90deg,var(--card),var(--paper2),var(--card));background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="wrap">
+  <div class="top">
+   <a class="brand" href="./" id="home" aria-label="לעמוד הראשי">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#e8b04a"/><path d="M14 22c6-3 12-3 18 1v24c-6-4-12-4-18-1z" fill="#f6efe2"/><path d="M50 22c-6-3-12-3-18 1v24c6-4 12-4 18-1z" fill="#fffaf1"/><path d="M32 23v24" stroke="#24413f" stroke-width="2.5"/><path d="M41 31c2 2 2 6 0 8M45 28c4 4 4 10 0 14" stroke="#c4623a" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
+    <div><h1>מאגר שיעורים</h1><div class="tag" id="tag">רבנים, סדרות וספרים – במקום אחד</div></div>
+   </a>
+   <button class="iconbtn" id="lockBtn" aria-label="כניסה אישית" title="כניסה אישית"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+  </div>
+  <div class="searchbox" id="sbox">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+   <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="למשל: קלנר אורות התשובה, פרשת וישב, ליקוטי מוהר״ן…" aria-label="חיפוש">
+   <button class="clr" id="clr" aria-label="ניקוי">✕</button>
+  </div>
+  <div class="under" id="nav">
+   <button class="pill" data-v="home" aria-pressed="true">ראשי</button>
+   <button class="pill" data-v="ravs" aria-pressed="false">רבנים</button>
+   <button class="pill" data-v="topics" aria-pressed="false">נושאים</button>
+   <button class="pill" data-v="books" aria-pressed="false">עץ ספרים</button>
+   <button class="pill" data-v="fav" aria-pressed="false">מועדפים</button>
+   <button class="pill" data-v="recent" aria-pressed="false">האזנתי לאחרונה</button>
+  </div>
+  <div class="stat" id="stat">טוען את רשימת השיעורים…</div>
+ </div>
+</header>
+
+<main class="wrap" id="main">
+ <div class="understood" id="und"></div>
+ <div id="view"><div class="list" style="margin-top:20px"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div>
+</main>
+
+<div class="sheet" id="bookSheet"><div class="panel" role="dialog" aria-label="עץ ספרים">
+ <h3>עץ ספרים <button id="bookX" aria-label="סגירה">✕</button></h3>
+ <input id="bookQ" type="search" placeholder="חיפוש ספר, פרשה או מסכת…">
+ <ul class="tree" id="bookTree"></ul>
+</div></div>
+
+<div id="viewer"><div class="vh"><b id="vTitle"></b><a id="vOpen" target="_blank" rel="noopener">פתיחה בדרייב</a><button id="vX">סגירה</button></div><iframe id="vFrame" allow="autoplay" title="תצוגת קובץ"></iframe></div>
+
+<div id="player" aria-label="נגן">
+ <div class="pl1">
+  <button class="pbtn" id="pBack" aria-label="15 שניות אחורה">‎−15</button>
+  <button class="pbtn big" id="pPlay" aria-label="נגינה"></button>
+  <button class="pbtn" id="pFwd" aria-label="30 שניות קדימה">+30</button>
+  <div class="t"><b id="pTitle"></b><small id="pSub"></small></div>
+  <button class="pbtn" id="speed" aria-label="מהירות">1×</button>
+  <button class="pbtn" id="pClose" aria-label="סגירת הנגן">✕</button>
+ </div>
+ <div class="pl2"><span id="pCur">0:00</span><input type="range" id="pSeek" min="0" max="1000" value="0" aria-label="מיקום בשיעור"><span id="pDur">0:00</span></div>
+ <audio id="audio" preload="none"></audio>
+</div>
+
+<dialog id="keyDlg">
+ <h3>כניסה אישית</h3>
+ <p class="note" id="keyNote">עם המפתח האישי יופיעו גם השיעורים שגלויים רק לך (מסומנים במנעול).</p>
+ <input id="keyIn" type="password" autocomplete="current-password" placeholder="המפתח האישי">
+ <div class="row2"><button id="keyOut">יציאה</button><button id="keyCancel">ביטול</button><button class="go" id="keyGo">כניסה</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const API = 'https://script.google.com/macros/s/__DEPLOYMENT__/exec';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- נרמול עברית ---------- */
+const FIN = {'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
+function norm(s){
+ return ' ' + String(s||'').toLowerCase()
+  .replace(/[\u0591-\u05C7]/g,'')
+  .replace(/[״"׳'`’‘]/g,'')
+  .replace(/[ךםןףץ]/g, c => FIN[c])
+  .replace(/[_\-–—.,:;!?()\[\]{}\/\\|+=*#~]+/g,' ')
+  .replace(/\s+/g,' ').trim() + ' ';
+}
+const PREF = 'ובהלמשכ';
+// מציאת מילה עם תחיליות אפשריות (ו, ב, ה, ל...)
+function hasWord(hay, w){
+ if (hay.includes(' '+w)) return true;
+ for (const p of PREF){ if (hay.includes(' '+p+w)) return true; }
+ for (const p of PREF) for (const p2 of 'ה'){ if (hay.includes(' '+p+p2+w)) return true; }
+ return false;
+}
+
+/* ---------- נושאים וצבעים ---------- */
+const TOPIC_COLORS = {'אמונה':'#c4623a','תנ"ך':'#3f6f8b','מוסר':'#6d7f3a','זוגיות ומשפחה':'#b0476b','חסידות':'#8a5a2b','תפילה':'#4c6aa3','צבא':'#56664f','קבלה':'#5a4a8a','גמרא':'#2f5551','הלכה':'#7a6a3b','מועדים':'#b9822b','העשרה/אחר':'#6b6b6b'};
+const topicColor = t => TOPIC_COLORS[t] || '#2f5551';
+
+/* ---------- מצב ---------- */
+const S = { files:[], ravs:new Map(), topics:new Map(), books:new Map(), series:[], loaded:false, priv:false };
+let FAV = new Set(LS.get('fav',[])), RECENT = LS.get('recent',[]), POS = LS.get('pos',{});
+
+/* ---------- ספרים: הכנת מילון זיהוי ---------- */
+const BOOK_INDEX = []; // [{name, path:[...], topic, keys:[norm strings], strict:bool}]
+(function prepBooks(){
+ const walk = (node, path, topic) => {
+  const p = path.concat(node.n); const t = node.topic || topic;
+  node.id = p.join(' › ');
+  if (node.c) node.c.forEach(ch => walk(ch, p, t));
+  else {
+   const keys = [node.n].concat(node.a||[]).map(k => norm(k).trim()).filter(Boolean);
+   BOOK_INDEX.push({ node, name: node.n, path: p, topic: t, keys });
+  }
+ };
+ BOOK_TREE.forEach(n => walk(n, [], n.topic));
+})();
+const CTX = ['פרשת','פרשה','מסכת','מס','ספר','מגילת','הלכות','פרק'];
+function detectBooks(segs){ // segs: מערך מקטעי נתיב מנורמלים (כולל שם הקובץ)
+ const out = [];
+ const hay = ' ' + segs.join(' | ') + ' ';
+ for (const b of BOOK_INDEX){
+  for (const k of b.keys){
+   const short = k.replace(/ /g,'').length <= 3;
+   let hit;
+   if (short){
+    hit = segs.some(s => s.trim() === k) || CTX.some(c => hay.includes(' '+c+' '+k+' ')) ;
+   } else hit = hasWord(hay, k) && new RegExp('(^|[ ])[ובהלמשכ]{0,2}'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( |$)').test(hay);
+   if (hit){ out.push(b); break; }
+  }
+ }
+ return out;
+}
+
+/* ---------- טעינת הנתונים ---------- */
+async function getJSON(url, cacheKey){
+ let cached = null;
+ try { const c = await caches.open('shiurim-data'); const r = await c.match(cacheKey); if (r) cached = await r.json(); } catch(e){}
+ const fresh = fetch(url).then(r => r.json()).then(async j => {
+  if (j && j.files){ try { const c = await caches.open('shiurim-data'); await c.put(cacheKey, new Response(JSON.stringify(j))); } catch(e){} }
+  return j;
+ });
+ return { cached, fresh };
+}
+
+function ingest(idx, priv){
+ if (!idx || !idx.files) return 0;
+ const seriesBase = S.series.length;
+ idx.series.forEach(s => S.series.push({ rav:s[0], title:s[1], topic:s[2], via:s[3], priv }));
+ const folders = idx.folders.map(f => ({ parent:f[0], name:f[1], s: seriesBase + f[2] }));
+ folders.forEach(f => { const p = []; let x = f; let guard = 0; while (x && guard++ < 30){ p.unshift(x.name); x = x.parent === -1 ? null : folders[x.parent]; } f.path = p; f.npath = p.map(norm); });
+ const known = new Set(S.files.map(f => f.id));
+ let n = 0;
+ for (const r of idx.files){
+  if (known.has(r[0])) continue;
+  const fo = folders[r[2]]; const se = S.series[fo.s];
+  const nname = norm(r[1]);
+  const books = detectBooks(fo.npath.slice(se.title ? 0 : 1).concat(nname));
+  let topic = se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
+  const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via };
+  f.hay = norm([f.rav, f.via, f.path.join(' '), f.name, f.topic].join(' '));
+  f.nname = nname;
+  S.files.push(f); n++;
+ }
+ rebuildMaps();
+ return n;
+}
+function rebuildMaps(){
+ S.ravs = new Map(); S.topics = new Map(); S.books = new Map();
+ for (const f of S.files){
+  const r = S.ravs.get(f.rav) || { name:f.rav, n:0, priv:true, series:new Set(), topics:new Map() };
+  r.n++; r.priv = r.priv && f.priv; r.series.add(f.path[0]); r.topics.set(f.topic, (r.topics.get(f.topic)||0)+1); S.ravs.set(f.rav, r);
+  S.topics.set(f.topic, (S.topics.get(f.topic)||0)+1);
+  for (const b of f.books){ S.books.set(b.node, (S.books.get(b.node)||0)+1); }
+ }
+ // שמות לזיהוי רבנים בחיפוש
+ RAV_KEYS = [];
+ for (const name of S.ravs.keys()){
+  const n = norm(name).trim().replace(/^(הרב|רבי|חכם|הרבנית) /,'');
+  const parts = n.split(' ');
+  const keys = new Set([n, norm(name).trim()]);
+  if (parts.length > 1){ keys.add(parts[parts.length-1]); keys.add(parts.slice(1).join(' ')); }
+  [...keys].forEach(k => { if (k.length >= 3) RAV_KEYS.push({ k, name }); });
+ }
+ RAV_KEYS.sort((a,b) => b.k.length - a.k.length);
+}
+let RAV_KEYS = [];
+
+async function load(){
+ const pub = await getJSON(API + '?action=index', 'pub');
+ if (pub.cached){ ingest(pub.cached, false); afterLoad(true); }
+ try {
+  const j = await pub.fresh;
+  if (j && j.files){ S.files = S.files.filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(j, false); S.updated = j.updated; afterLoad(); }
+ } catch(e){ if (!pub.cached){ $('#stat').textContent = 'לא הצלחתי לטעון את הרשימה. בדוק חיבור לאינטרנט ונסה שוב.'; } }
+ loadPrivate();
+}
+async function loadPrivate(){
+ const key = LS.get('key','');
+ S.priv = !!key; $('#lockBtn').classList.toggle('on', S.priv);
+ if (!key) return;
+ try {
+  const r = await getJSON(API + '?action=private&key=' + encodeURIComponent(key), 'priv');
+  if (r.cached) { ingest(r.cached, true); afterLoad(true); }
+  const j = await r.fresh;
+  if (j && j.ok === false){ toast('המפתח האישי לא תקין'); LS.set('key',''); S.priv=false; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f=>!f.priv); rebuildMaps(); render(); return; }
+  if (j && j.files){ S.files = S.files.filter(f => !f.priv); ingest(j, true); afterLoad(); }
+ } catch(e){}
+}
+function afterLoad(fromCache){
+ S.loaded = true;
+ const nR = S.ravs.size, nF = S.files.length;
+ $('#stat').textContent = nF ? `${nF.toLocaleString('he-IL')} שיעורים · ${nR} רבנים ומקורות` + (S.priv ? ' · כולל השיעורים האישיים' : '') : (fromCache ? '' : 'הרשימה עדיין נבנית – נסה שוב בעוד כמה דקות.');
+ buildBookTree();
+ render();
+}
+
+/* ---------- חיפוש חכם ---------- */
+const TYPE_WORDS = { 'שמע':'a', 'אודיו':'a', 'הקלטה':'a', 'הקלטות':'a', 'וידאו':'v', 'וידיאו':'v', 'סרטון':'v', 'סרטונים':'v', 'pdf':'p', 'סיכום':'p', 'סיכומים':'p', 'מקורות':'p', 'דף מקורות':'p' };
+const STOP = new Set(['של','על','את','עם','שיעור','שיעורים','שיעורי','הרב','רב','ה','ב','ל','ו','מ','in','the']);
+function parseQuery(q){
+ let rest = norm(q);
+ const P = { ravs:[], books:[], topics:[], types:[], words:[] };
+ // רבנים
+ for (const rk of RAV_KEYS){
+  if (P.ravs.includes(rk.name)) continue;
+  const re = new RegExp('(^| )(הרב |רב |ה?רבי )?'+rk.k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?= )');
+  if (re.test(rest)){ P.ravs.push(rk.name); rest = rest.replace(re,' '); }
+ }
+ // נושאים
+ for (const t of S.topics.keys()){
+  const k = norm(t).trim(); if (!k) continue;
+  if ((' '+rest+' ').includes(' '+k+' ')){ P.topics.push(t); rest = (' '+rest+' ').replace(' '+k+' ',' '); }
+ }
+ // ספרים (המפתח הארוך קודם)
+ const cands = [];
+ for (const b of BOOK_INDEX) for (const k of b.keys) cands.push({ b, k });
+ cands.sort((x,y) => y.k.length - x.k.length);
+ for (const { b, k } of cands){
+  if (P.books.includes(b)) continue;
+  const short = k.replace(/ /g,'').length <= 3;
+  const r = ' '+rest+' ';
+  const okWord = short ? (new RegExp(' (פרשת |מסכת |ספר |מגילת )?'+k+' ').test(r) && (r.trim() === k || /פרשת|מסכת|ספר|מגילת/.test(r) || rest.trim().split(' ').length <= 2)) : r.includes(' '+k+' ');
+  if (okWord){ P.books.push(b); rest = r.replace(new RegExp(' (פרשת |מסכת |ספר |מגילת )?'+k+' '),' '); }
+ }
+ // סוג
+ for (const [w,t] of Object.entries(TYPE_WORDS)){ const k = norm(w).trim(); if ((' '+rest+' ').includes(' '+k+' ')){ P.types.push(t); rest = (' '+rest+' ').replace(' '+k+' ',' '); } }
+ P.words = rest.split(' ').filter(w => w && !STOP.has(w));
+ return P;
+}
+function matchFile(f, P){
+ if (P.ravs.length && !P.ravs.includes(f.rav)) return 0;
+ if (P.topics.length && !P.topics.includes(f.topic)) return 0;
+ if (P.types.length && !P.types.includes(f.type)) return 0;
+ let score = 1;
+ if (P.books.length){
+  if (!P.books.some(b => f.books.includes(b))) return 0;
+  score += 4;
+ }
+ for (const w of P.words){
+  if (f.nname.includes(w)) score += 3;
+  else if (f.hay.includes(w)) score += 1;
+  else if (w.length > 3 && PREF.includes(w[0]) && f.hay.includes(w.slice(1))) score += 1;
+  else return 0;
+ }
+ return score;
+}
+
+/* ---------- ניווט ---------- */
+let VIEW = { v:'home' }, LIMIT = 60;
+function go(v, push=true){
+ VIEW = v; LIMIT = 60;
+ document.querySelectorAll('#nav .pill').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (v.v==='search'?'':v.v))));
+ if (push) history.pushState(v, '', '#' + encodeURIComponent(JSON.stringify(v)));
+ render(); window.scrollTo({ top: 0 });
+}
+window.addEventListener('popstate', e => { VIEW = e.state || { v:'home' }; if (VIEW.v === 'search') { $('#q').value = VIEW.q || ''; } render(); });
+
+function render(){
+ const view = $('#view'), und = $('#und');
+ und.innerHTML = '';
+ if (!S.loaded){ return; }
+ const v = VIEW;
+ if (v.v === 'search') return renderSearch(v);
+ if (v.v === 'ravs') return renderRavs();
+ if (v.v === 'topics') return renderTopics();
+ if (v.v === 'books'){ openBooks(); VIEW = { v:'home' }; return renderHome(); }
+ if (v.v === 'rav') return renderRav(v);
+ if (v.v === 'folder') return renderFolder(v);
+ if (v.v === 'topic') return renderList(S.files.filter(f => f.topic === v.t), `נושא: ${v.t}`);
+ if (v.v === 'book') { const node = findNode(v.id); return renderList(S.files.filter(f => fileInNode(f, node)), node ? node.n : ''); }
+ if (v.v === 'fav') return renderList(S.files.filter(f => FAV.has(f.id)), 'מועדפים', 'עוד לא סימנת מועדפים. לחץ על הלב ליד שיעור.');
+ if (v.v === 'recent') { const m = new Map(S.files.map(f => [f.id, f])); return renderList(RECENT.map(id => m.get(id)).filter(Boolean), 'האזנתי לאחרונה', 'עוד לא האזנת לשיעורים.', true); }
+ renderHome();
+}
+
+function tile(o){
+ return `<button class="tile" data-go='${esc(JSON.stringify(o.go))}'>${o.priv?'<span class="lock" title="רק אצלך">🔒</span>':''}${o.color?`<span class="dot" style="background:${o.color}"></span>`:''}<b>${esc(o.title)}</b><small>${esc(o.sub||'')}</small></button>`;
+}
+function renderHome(){
+ const ravs = [...S.ravs.values()].sort((a,b) => b.n - a.n);
+ const topics = [...S.topics.entries()].sort((a,b) => b[1]-a[1]);
+ const rec = RECENT.slice(0,4).map(id => S.files.find(f => f.id === id)).filter(Boolean);
+ let h = '';
+ if (rec.length) h += `<h2 class="sec">להמשיך מאיפה שעצרת</h2><div class="list">${rec.map(rowHTML).join('')}</div>`;
+ h += `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'topic',t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
+ h += `<h2 class="sec">רבנים <small>${S.ravs.size}</small></h2><div class="grid">${ravs.slice(0,24).map(r => tile({ title:r.name, sub:`${r.n.toLocaleString('he-IL')} שיעורים`, priv:r.priv, color: topicColor([...r.topics.entries()].sort((a,b)=>b[1]-a[1])[0][0]), go:{v:'rav',r:r.name} })).join('')}</div>`;
+ if (ravs.length > 24) h += `<button class="more" data-go='{"v":"ravs"}'>לכל הרבנים</button>`;
+ $('#view').innerHTML = h;
+}
+function renderRavs(){
+ const ravs = [...S.ravs.values()].sort((a,b) => a.name.replace(/^(הרב|רבי|חכם) /,'').localeCompare(b.name.replace(/^(הרב|רבי|חכם) /,''),'he'));
+ $('#view').innerHTML = `<h2 class="sec">כל הרבנים <small>${ravs.length}</small></h2><div class="grid">${ravs.map(r => tile({ title:r.name, sub:`${r.n.toLocaleString('he-IL')} שיעורים · ${r.series.size} סדרות`, priv:r.priv, color: topicColor([...r.topics.entries()].sort((a,b)=>b[1]-a[1])[0][0]), go:{v:'rav',r:r.name} })).join('')}</div>`;
+}
+function renderTopics(){
+ const topics = [...S.topics.entries()].sort((a,b) => b[1]-a[1]);
+ let h = `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'topic',t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
+ $('#view').innerHTML = h;
+}
+function renderRav(v){
+ const files = S.files.filter(f => f.rav === v.r);
+ const groups = new Map();
+ for (const f of files){ const k = f.path[0]; groups.set(k, (groups.get(k)||0)+1); }
+ let h = crumbs([{ t:'רבנים', go:{v:'ravs'} }, { t:v.r }]);
+ h += `<h2 class="sec">${esc(v.r)} <small>${files.length.toLocaleString('he-IL')} שיעורים</small></h2>`;
+ if (groups.size > 1 || (groups.size === 1 && hasSub(files, 1))) h += `<div class="grid">${[...groups.entries()].map(([k,n]) => tile({ title:k, sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:[k]} })).join('')}</div>`;
+ else return renderList(files, v.r, '', false, h);
+ h += `<div class="bar"><span>כל השיעורים של ${esc(v.r)}</span></div>`;
+ renderList(files, null, '', false, h);
+}
+function hasSub(files, depth){ return files.some(f => f.path.length > depth); }
+function renderFolder(v){
+ const files = S.files.filter(f => f.rav === v.r && v.p.every((p,i) => f.path[i] === p));
+ const subs = new Map(), direct = [];
+ for (const f of files){ if (f.path.length > v.p.length){ const k = f.path[v.p.length]; subs.set(k, (subs.get(k)||0)+1); } else direct.push(f); }
+ let c = [{ t:'רבנים', go:{v:'ravs'} }, { t:v.r, go:{v:'rav',r:v.r} }];
+ v.p.forEach((p,i) => c.push(i === v.p.length-1 ? { t:p } : { t:p, go:{v:'folder',r:v.r,p:v.p.slice(0,i+1)} }));
+ let h = crumbs(c) + `<h2 class="sec">${esc(v.p[v.p.length-1])} <small>${files.length.toLocaleString('he-IL')}</small></h2>`;
+ if (subs.size) h += `<div class="grid">${[...subs.entries()].sort((a,b)=>a[0].localeCompare(b[0],'he',{numeric:true})).map(([k,n]) => tile({ title:k, sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:v.p.concat(k)} })).join('')}</div>`;
+ renderList(subs.size ? direct : files, null, subs.size && !direct.length ? ' ' : '', false, h);
+}
+function crumbs(items){
+ return `<nav class="crumbs">${items.map((x,i) => (i?'<span>›</span>':'') + (x.go ? `<button data-go='${esc(JSON.stringify(x.go))}'>${esc(x.t)}</button>` : `<span>${esc(x.t)}</span>`)).join('')}</nav>`;
+}
+let CUR_LIST = [];
+function renderList(files, title, emptyMsg, keepOrder, pre=''){
+ const sort = LS.get('sort','name');
+ if (!keepOrder){
+  files = files.slice();
+  if (sort === 'name') files.sort((a,b) => (a.path.join('/')+'/'+a.name).localeCompare(b.path.join('/')+'/'+b.name, 'he', {numeric:true}));
+  else if (sort === 'new') files.sort((a,b) => (b.date||'').localeCompare(a.date||''));
+  else if (sort === 'old') files.sort((a,b) => (a.date||'').localeCompare(b.date||''));
+ }
+ CUR_LIST = files;
+ let h = pre;
+ if (title) h += `<h2 class="sec">${esc(title)} <small>${files.length.toLocaleString('he-IL')}</small></h2>`;
+ if (!files.length){ if (emptyMsg !== ' ') h += `<div class="empty"><b>אין כאן שיעורים</b>${esc(emptyMsg||'')}</div>`; $('#view').innerHTML = h; return; }
+ if (!keepOrder) h += `<div class="bar"><span>${files.length.toLocaleString('he-IL')} שיעורים</span><label>מיון: <select id="sort"><option value="name">לפי סדר</option><option value="new">החדשים קודם</option><option value="old">הישנים קודם</option></select></label></div>`;
+ h += `<div class="list">${files.slice(0, LIMIT).map(rowHTML).join('')}</div>`;
+ if (files.length > LIMIT) h += `<button class="more" id="more">עוד ${Math.min(60, files.length-LIMIT)} שיעורים</button>`;
+ $('#view').innerHTML = h;
+ const sel = $('#sort'); if (sel){ sel.value = sort; sel.onchange = () => { LS.set('sort', sel.value); render(); }; }
+}
+const ICON = { a:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', v:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', p:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>', d:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+const HEART = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>';
+const HEART0 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>';
+function fmtT(s){ s = Math.max(0, Math.floor(s||0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h? h+':'+String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); }
+function rowHTML(f){
+ const playing = PL.file && PL.file.id === f.id;
+ const pos = POS[f.id], dur = f.dur || (pos && pos.d);
+ const kind = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך' }[f.type];
+ const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
+ const prog = pos && pos.d ? `<div class="prog"><i style="width:${Math.min(100, pos.t/pos.d*100)}%"></i></div>` : '';
+ return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${prog}</div><button class="fav" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div>`;
+}
+function renderSearch(v){
+ const P = parseQuery(v.q || '');
+ const und = $('#und');
+ const chips = [];
+ P.ravs.forEach(r => chips.push(['rav','רב',r]));
+ P.books.forEach(b => chips.push(['book','ספר',b.name]));
+ P.topics.forEach(t => chips.push(['topic','נושא',t]));
+ P.types.forEach(t => chips.push(['type','סוג',{a:'שמע',v:'וידאו',p:'PDF'}[t]]));
+ if (chips.length) und.innerHTML = `<span class="note">הבנתי שאתה מחפש:</span>` + chips.map(c => `<span class="chip ${c[0]}"><i>${c[1]}</i><b>${esc(c[2])}</b></span>`).join('') + (P.words.length ? `<span class="chip free"><i>מילים</i><b>${esc(P.words.join(' '))}</b></span>` : '');
+ const scored = [];
+ for (const f of S.files){ const s = matchFile(f, P); if (s) scored.push([s, f]); }
+ scored.sort((a,b) => b[0]-a[0] || a[1].name.localeCompare(b[1].name, 'he', {numeric:true}));
+ let pre = '';
+ // רבנים/סדרות שמתאימים לשם בלבד
+ if (!P.ravs.length && P.words.length){
+  const ravHits = [...S.ravs.keys()].filter(r => P.words.every(w => norm(r).includes(w))).slice(0,8);
+  if (ravHits.length) pre += `<div class="grid" style="margin-top:14px">${ravHits.map(r => tile({ title:r, sub:`${S.ravs.get(r).n} שיעורים`, go:{v:'rav',r} })).join('')}</div>`;
+ }
+ const files = scored.map(x => x[1]);
+ renderList(files, `תוצאות`, 'נסה מילים אחרות, או חפש לפי שם הרב או הספר.', true, pre);
+}
+
+/* ---------- עץ ספרים ---------- */
+function findNode(id){ let r = null; const w = n => { if (n.id === id) r = n; (n.c||[]).forEach(w); }; BOOK_TREE.forEach(w); return r; }
+function leaves(n){ return n.c ? n.c.flatMap(leaves) : [n]; }
+function fileInNode(f, node){ if (!node) return false; const L = new Set(leaves(node)); return f.books.some(b => L.has(b.node)); }
+function countNode(n){ return n.c ? n.c.reduce((s,c) => s + countNode(c), 0) : (S.books.get(n) || 0); }
+function buildBookTree(filter){
+ const fq = filter ? norm(filter).trim() : '';
+ const keep = n => !fq || norm([n.n].concat(n.a||[]).join(' ')).includes(fq) || (n.c && n.c.some(keep));
+ const li = n => {
+  if (!keep(n)) return '';
+  const c = countNode(n);
+  const btn = `<button data-book="${esc(n.id)}" class="${c?'':'zero'}">${esc(n.n)} <small>${c.toLocaleString('he-IL')}</small></button>`;
+  if (!n.c) return `<li class="leaf">${btn}</li>`;
+  return `<li><details ${fq ? 'open' : ''}><summary>${btn}</summary><ul>${n.c.map(li).join('')}</ul></details></li>`;
+ };
+ $('#bookTree').innerHTML = BOOK_TREE.map(li).join('');
+}
+function openBooks(){ $('#bookSheet').classList.add('open'); setTimeout(() => $('#bookQ').focus(), 50); }
+function closeBooks(){ $('#bookSheet').classList.remove('open'); }
+$('#bookX').onclick = closeBooks;
+$('#bookSheet').onclick = e => { if (e.target.id === 'bookSheet') closeBooks(); };
+$('#bookQ').oninput = e => buildBookTree(e.target.value);
+$('#bookTree').addEventListener('click', e => {
+ const b = e.target.closest('[data-book]'); if (!b) return;
+ if (e.target.closest('summary') && !e.target.closest('button')) return;
+ e.preventDefault(); closeBooks(); go({ v:'book', id:b.dataset.book });
+});
+
+/* ---------- נגן ---------- */
+const PL = { file:null };
+const audio = $('#audio');
+const PLAY_I = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+function srcFor(f){ return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + (f.rk ? '&resourcekey=' + encodeURIComponent(f.rk) : ''); }
+function driveView(f, preview){ return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + (preview ? '/preview' : '/view') + (f.rk ? '?resourcekey=' + encodeURIComponent(f.rk) : ''); }
+function openFile(f){
+ if (f.type !== 'a') return openViewer(f);
+ if (PL.file && PL.file.id === f.id){ audio.paused ? audio.play() : audio.pause(); return; }
+ PL.file = f; PL.tried = false;
+ audio.src = srcFor(f);
+ const p = POS[f.id]; PL.startAt = p && p.d && p.t < p.d - 10 ? p.t : 0;
+ audio.playbackRate = Number(LS.get('rate', 1));
+ audio.play().catch(() => {});
+ $('#player').classList.add('on');
+ $('#pTitle').textContent = f.name; $('#pSub').textContent = f.rav + (f.path.length ? ' · ' + f.path.join(' › ') : '');
+ RECENT = [f.id].concat(RECENT.filter(x => x !== f.id)).slice(0, 60); LS.set('recent', RECENT);
+ if ('mediaSession' in navigator){
+  navigator.mediaSession.metadata = new MediaMetadata({ title: f.name, artist: f.rav, album: f.path[0] || 'מאגר שיעורים', artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
+  navigator.mediaSession.setActionHandler('seekbackward', () => audio.currentTime -= 15);
+  navigator.mediaSession.setActionHandler('seekforward', () => audio.currentTime += 30);
+  navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
+  navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
+ }
+ refreshRows();
+}
+function step(d){ if (!PL.file) return; const i = CUR_LIST.findIndex(f => f.id === PL.file.id); const n = CUR_LIST.slice(i+1 > 0 && d > 0 ? i+1 : 0).find(f => f.type === 'a'); if (d > 0 && n) openFile(n); }
+audio.addEventListener('loadedmetadata', () => { if (PL.startAt){ audio.currentTime = PL.startAt; PL.startAt = 0; } $('#pDur').textContent = fmtT(audio.duration); });
+audio.addEventListener('error', () => {
+ if (!PL.file) return;
+ // קבצים שאינם פתוחים לכולם (למשל שותפו אישית) – מנגנים דרך תצוגת הדרייב
+ const f = PL.file; PL.file = null; $('#player').classList.remove('on'); openViewer(f);
+});
+let lastSave = 0;
+audio.addEventListener('timeupdate', () => {
+ if (!audio.duration) return;
+ $('#pCur').textContent = fmtT(audio.currentTime);
+ if (!seeking) $('#pSeek').value = Math.round(audio.currentTime / audio.duration * 1000);
+ if (Date.now() - lastSave > 5000 && PL.file){ lastSave = Date.now(); POS[PL.file.id] = { t: Math.floor(audio.currentTime), d: Math.floor(audio.duration) }; const k = Object.keys(POS); if (k.length > 500) delete POS[k[0]]; LS.set('pos', POS); }
+});
+audio.addEventListener('play', refreshRows); audio.addEventListener('pause', refreshRows);
+audio.addEventListener('ended', () => { if (PL.file){ POS[PL.file.id] = { t: 0, d: Math.floor(audio.duration) }; LS.set('pos', POS); } step(1); });
+function refreshRows(){
+ $('#pPlay').innerHTML = audio.paused ? PLAY_I : PAUSE;
+ document.querySelectorAll('.row').forEach(r => { const on = PL.file && r.dataset.id === PL.file.id; r.classList.toggle('now', !!on); const b = r.querySelector('.play'); const f = S.files.find(x => x.id === r.dataset.id); if (f && f.type === 'a') b.innerHTML = on && !audio.paused ? PAUSE : PLAY_I; });
+}
+let seeking = false;
+$('#pSeek').addEventListener('input', () => { seeking = true; if (audio.duration) $('#pCur').textContent = fmtT($('#pSeek').value/1000*audio.duration); });
+$('#pSeek').addEventListener('change', () => { if (audio.duration) audio.currentTime = $('#pSeek').value/1000*audio.duration; seeking = false; });
+$('#pPlay').onclick = () => audio.paused ? audio.play() : audio.pause();
+$('#pBack').onclick = () => audio.currentTime = Math.max(0, audio.currentTime - 15);
+$('#pFwd').onclick = () => audio.currentTime += 30;
+$('#pClose').onclick = () => { audio.pause(); PL.file = null; $('#player').classList.remove('on'); refreshRows(); };
+const RATES = [1, 1.25, 1.5, 1.75, 2, 0.75];
+$('#speed').textContent = LS.get('rate',1) + '×';
+$('#speed').onclick = () => { const r = RATES[(RATES.indexOf(Number(LS.get('rate',1))) + 1) % RATES.length]; LS.set('rate', r); audio.playbackRate = r; $('#speed').textContent = r + '×'; };
+function openViewer(f){
+ if (!audio.paused) audio.pause();
+ $('#vTitle').textContent = f.name; $('#vOpen').href = driveView(f, false); $('#vFrame').src = driveView(f, true);
+ $('#viewer').classList.add('on');
+ RECENT = [f.id].concat(RECENT.filter(x => x !== f.id)).slice(0, 60); LS.set('recent', RECENT);
+}
+$('#vX').onclick = () => { $('#viewer').classList.remove('on'); $('#vFrame').src = 'about:blank'; };
+
+/* ---------- אירועים ---------- */
+document.addEventListener('click', e => {
+ const g = e.target.closest('[data-go]'); if (g){ e.preventDefault(); go(JSON.parse(g.dataset.go)); return; }
+ const p = e.target.closest('[data-play]'); if (p){ const f = S.files.find(x => x.id === p.dataset.play); if (f) openFile(f); return; }
+ const fv = e.target.closest('[data-fav]'); if (fv){ const id = fv.dataset.fav; FAV.has(id) ? FAV.delete(id) : FAV.add(id); LS.set('fav', [...FAV]); fv.setAttribute('aria-pressed', FAV.has(id)); fv.innerHTML = FAV.has(id) ? HEART : HEART0; return; }
+ if (e.target.id === 'more'){ LIMIT += 60; const y = scrollY; render(); scrollTo(0, y); }
+});
+$('#nav').addEventListener('click', e => { const b = e.target.closest('.pill'); if (!b) return; if (b.dataset.v === 'books') return openBooks(); $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:b.dataset.v }); });
+let qt;
+$('#q').addEventListener('input', () => {
+ const q = $('#q').value; $('#sbox').classList.toggle('has', !!q);
+ clearTimeout(qt); qt = setTimeout(() => { if (q.trim()) { const push = VIEW.v !== 'search'; VIEW = { v:'search', q }; LIMIT = 60; if (push) history.pushState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); else history.replaceState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); document.querySelectorAll('#nav .pill').forEach(b => b.setAttribute('aria-pressed','false')); render(); } else go({ v:'home' }); }, 220);
+});
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') $('#q').blur(); });
+$('#clr').onclick = () => { $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:'home' }); $('#q').focus(); };
+$('#home').onclick = e => { e.preventDefault(); $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:'home' }); };
+
+/* ---------- כניסה אישית ---------- */
+const dlg = $('#keyDlg');
+$('#lockBtn').onclick = () => { $('#keyIn').value = ''; $('#keyOut').style.display = S.priv ? '' : 'none'; $('#keyNote').textContent = S.priv ? 'אתה מחובר – השיעורים האישיים מוצגים (מסומנים במנעול).' : 'עם המפתח האישי יופיעו גם השיעורים שגלויים רק לך (מסומנים במנעול).'; dlg.showModal(); };
+$('#keyCancel').onclick = () => dlg.close();
+$('#keyGo').onclick = async () => { const k = $('#keyIn').value.trim(); if (!k) return; LS.set('key', k); dlg.close(); toast('טוען את השיעורים האישיים…'); await loadPrivate(); if (S.priv) toast('השיעורים האישיים נוספו'); };
+$('#keyOut').onclick = async () => { LS.set('key',''); S.priv = false; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f => !f.priv); S.series = S.series.filter(s => !s.priv); try { (await caches.open('shiurim-data')).delete('priv'); } catch(e){} rebuildMaps(); afterLoad(); dlg.close(); toast('יצאת מהכניסה האישית'); };
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
+
+/* ---------- התחלה ---------- */
+try { const h = decodeURIComponent(location.hash.slice(1)); if (h) { VIEW = JSON.parse(h); if (VIEW.v === 'search') $('#q').value = VIEW.q || ''; } } catch(e){ VIEW = { v:'home' }; }
+history.replaceState(VIEW, '', location.hash || '#');
+$('#pPlay').innerHTML = PLAY_I;
+load();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
