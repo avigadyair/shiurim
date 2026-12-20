@@ -10,7 +10,7 @@ const STEP_MS = 270 * 1000;          // זמן עבודה מקסימלי לכל 
 const RECRAWL_HOURS = 6;             // סריקה מלאה מחדש כל 6 שעות
 const BATCH = 30;                    // בקשות במקביל
 const KEEP = /^(audio|video)\/|^application\/pdf$|^application\/vnd\.google-apps\.document$|^application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/;
-const RAV_RE = /^(?:[\d\s.\-_]*(?:שיעורי|שיעור|סדרת|מאת|דברי)?\s*|.*\s[-–]\s)(?:ה?רב|הגאון|הרה"ג|הרה״ג|מו"ר|מו״ר|רבי|הרבנית|חכם)\s+([^–_(),.0-9]{2,40}?)(?=\s+[-–]\s|[–_(),.0-9]|$)/;
+const RAV_RE = /^(?:[\d\s.\-_]*(?:שיעורי|שיעור|סדרת|מאת|דברי)?\s*|.*\s[-–]\s)(?:ה?רב|הגאון|הרה"ג|הרה״ג|מו"ר|מו״ר|רבי|הרבנית|חכם)\s+([^–_(),.0-9|]{2,40}?)(?=\s*\||\s+[-–]\s|[–_(),.0-9]|$)/;
 const DEFAULT_EXCL = ['התוועדות', 'התועדות', 'התוועדויות', 'התועדויות', 'פאנל', 'שולחן עגול', 'כנס '];
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -197,18 +197,34 @@ function finish_(st) {
 
 // "הרב קשתיאל" / "הגאון ר' יוסף קלנר" -> השם המלא של רב שכבר מופיע במקורות
 function canonRavs_(st) {
-  const byLast = {};
+  const clean = function (n) { return n.replace(/[|]/g, ' ').replace(/\s+(זצ"?ל|זצוק"?ל|שליט"?א)$/, '').replace(/\s+/g, ' ').trim(); };
+  const known = {}, byLast = {}, pref = {};
   st.series.forEach(function (x) {
+    x.rav = clean(x.rav);
     if (x.via) return;
-    const w = x.rav.replace(/["״']/g, '').split(/\s+/); const last = w[w.length - 1];
-    (byLast[last] = byLast[last] || {})[x.rav] = 1;
+    known[x.rav] = 1;
+    const w = x.rav.replace(/["״']/g, '').split(' '); const last = w[w.length - 1];
+    (byLast[last] = byLast[last] || {})[x.rav] = x.priv;
   });
+  // שמות שזוהו בתוך מקורות של כמה רבנים: כמה פעמים כל "קידומת" מופיעה
   st.series.forEach(function (x) {
     if (!x.via) return;
-    const w = x.rav.replace(/["״']/g, '').split(/\s+/); const last = w[w.length - 1];
-    const c = byLast[last] && Object.keys(byLast[last]);
-    if (c && c.length === 1) x.rav = c[0];
+    const w = x.rav.split(' ');
+    for (let k = 3; k <= w.length; k++) { const p = w.slice(0, k).join(' '); pref[p] = (pref[p] || 0) + 1; }
   });
+  const resolve = function (name, priv) {
+    let w = name.split(' ');
+    // 1. רב מוכר שהשם שלו הוא תחילת השם שזוהה ("הרב דב סגל אוצרות" -> "הרב דב סגל")
+    for (let k = w.length; k >= 2; k--) { const p = w.slice(0, k).join(' '); if (known[p]) return p; }
+    // 2. קידומת שחוזרת בכמה תיקיות ("הרב שאול יורוביץ הקדמות" -> "הרב שאול יורוביץ")
+    if (!/^ר'?$/.test(w[1])) for (let k = 3; k < w.length; k++) { const p = w.slice(0, k).join(' '); if (pref[p] > 1) { w = p.split(' '); break; } }
+    // 3. שם משפחה בלבד ("הרב קשתיאל" -> "הרב אליעזר קשתיאל"), או רב מוכר שרשום רק בשם משפחה, באותו סוג מקור (ציבורי/פנימי)
+    const last = w[w.length - 1].replace(/["״']/g, '');
+    const c = byLast[last] ? Object.keys(byLast[last]).filter(function (n) { return byLast[last][n] === priv; }) : [];
+    if (c.length === 1 && (w.length === 2 || c[0].split(' ').length === 2) && !/^ר'?$/.test(w[1])) return c[0];
+    return w.join(' ');
+  };
+  st.series.forEach(function (x) { if (x.via) x.rav = resolve(x.rav, x.priv); });
 }
 
 function build_(st, priv) {
@@ -265,6 +281,6 @@ function setup() {
   return crawlStep();
 }
 
-/** סריקה מלאה עכשיו (בלי לחכות 6 שעות) */
-function recrawlNow() { props_().setProperty('LAST_DONE', '0'); write_('STATE_FILE', 'crawl-state.json', {}); return crawlStep(); }
+/** סריקה מלאה מחדש בהקדם (בלי לחכות 6 שעות) */
+function recrawlNow() { props_().setProperty('LAST_DONE', '0'); write_('STATE_FILE', 'crawl-state.json', {}); return 'הסריקה תתחיל בהפעלה הבאה של הטריגר (עד 10 דקות)'; }
 
