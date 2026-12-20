@@ -231,7 +231,7 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
 
 <script>
 'use strict';
-const API = 'https://script.google.com/macros/s/__DEPLOYMENT__/exec';
+const API = 'https://script.google.com/macros/s/AKfycbzVCXP0McT_UuB5uy8xDn3Jn3QvdxaB3tcbcKYtywS_42zbhTbRPwSy-RAOWN-Cwr6g/exec';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
