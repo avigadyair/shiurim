@@ -10,7 +10,7 @@ const STEP_MS = 270 * 1000;          // זמן עבודה מקסימלי לכל 
 const RECRAWL_HOURS = 6;             // סריקה מלאה מחדש כל 6 שעות
 const BATCH = 30;                    // בקשות במקביל
 const KEEP = /^(audio|video)\/|^application\/pdf$|^application\/vnd\.google-apps\.document$|^application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/;
-const RAV_RE = /(?:^|[\s\-_.(])(?:ה?רב|הגאון|הרה"ג|הרה״ג|מו"ר|מו״ר|רבי|הרבנית|חכם)\s+([^\-–_(),.0-9]{2,40})/;
+const RAV_RE = /^(?:[\d\s.\-_]*(?:שיעורי|שיעור|סדרת|מאת|דברי)?\s*|.*\s[-–]\s)(?:ה?רב|הגאון|הרה"ג|הרה״ג|מו"ר|מו״ר|רבי|הרבנית|חכם)\s+([^–_(),.0-9]{2,40}?)(?=\s+[-–]\s|[–_(),.0-9]|$)/;
 const DEFAULT_EXCL = ['התוועדות', 'התועדות', 'התוועדויות', 'התועדויות', 'פאנל', 'שולחן עגול', 'כנס '];
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -163,7 +163,7 @@ function handle_(st, q, r) {
           const base = st.series[q.si];
           const name = cleanRav_(f.name, m);
           const si = st.series.push({ rav: name, title: '', topic: base.topic, priv: base.priv, row: base.row, id: f.id, via: base.rav }) - 1;
-          const fi = st.folders.push([-1, base.rav, si]) - 1;
+          const fi = st.folders.push([-1, f.name.trim(), si]) - 1;
           st.queue.push({ id: f.id, rk: f.resourceKey || '', si: si, fi: fi, depth: q.depth + 1, multi: 0 });
         } else if (q.depth < 2) {
           st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: q.fi, depth: q.depth + 1, multi: 1 });
@@ -179,7 +179,7 @@ function handle_(st, q, r) {
 }
 
 function cleanRav_(folderName, m) {
-  let n = m[0].replace(/^[\s\-_.(]+/, '').trim();
+  let n = m[0].replace(/^.*\s[-–]\s/, '').replace(/^[\d\s\-_.(]+/, '').replace(/^(שיעורי|שיעור|סדרת|מאת|דברי)\s+/, '').trim();
   n = n.replace(/\s+(שליט"א|שליט״א|זצ"ל|זצ״ל|זצוק"ל|הי"ד)$/, '').replace(/^רב\s/, 'הרב ').replace(/^ה?רב\s/, 'הרב ');
   return n.split(/\s+/).slice(0, 4).join(' ');
 }
@@ -195,7 +195,24 @@ function finish_(st) {
   CacheService.getScriptCache().removeAll(['pubv']);
 }
 
+// "הרב קשתיאל" / "הגאון ר' יוסף קלנר" -> השם המלא של רב שכבר מופיע במקורות
+function canonRavs_(st) {
+  const byLast = {};
+  st.series.forEach(function (x) {
+    if (x.via) return;
+    const w = x.rav.replace(/["״']/g, '').split(/\s+/); const last = w[w.length - 1];
+    (byLast[last] = byLast[last] || {})[x.rav] = 1;
+  });
+  st.series.forEach(function (x) {
+    if (!x.via) return;
+    const w = x.rav.replace(/["״']/g, '').split(/\s+/); const last = w[w.length - 1];
+    const c = byLast[last] && Object.keys(byLast[last]);
+    if (c && c.length === 1) x.rav = c[0];
+  });
+}
+
 function build_(st, priv) {
+  if (!st.canon) { canonRavs_(st); st.canon = 1; }
   const keepSeries = st.series.map(function (s) { return s.priv === priv; });
   const used = {};
   st.files.forEach(function (f) { if (keepSeries[st.folders[f[2]][2]]) { let i = f[2]; while (i !== -1 && !used[i]) { used[i] = 1; i = st.folders[i][0]; } } });
