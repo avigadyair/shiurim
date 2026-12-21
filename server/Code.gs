@@ -53,7 +53,8 @@ function sources_() {
       id: m[1], rk: rk, isFile: /file\/d\//.test(url),
       priv: /^(כן|v|✓|true|פנימי)$/i.test(String(r[4]).trim()),
       multi: String(r[6]).trim() === 'כמה רבנים',
-      conf: /כנס/.test(String(r[6]))
+      conf: /כנס/.test(String(r[6])),
+      titled: /רק עם כותרת/.test(String(r[7]))
     });
   });
   return out;
@@ -103,10 +104,10 @@ function startCrawl_() {
 function refreshSettings_(st) { st.excl = exclusions_(); st.alias = aliases_(); st.fnames = folderNames_(); st.canon = 0; }
 
 function addSource_(st, s) {
-  const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0 }) - 1;
+  const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0 }) - 1;
   if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
   const fi = st.folders.push([-1, s.series || s.rav, si]) - 1;
-  st.queue.push({ id: s.id, rk: s.rk, si: si, fi: fi, depth: 0, multi: s.multi ? 1 : 0, conf: s.conf ? 1 : 0 });
+  st.queue.push({ id: s.id, rk: s.rk, si: si, fi: fi, depth: 0, multi: s.multi ? 1 : 0, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0 });
 }
 
 /* עדכון בלי סריקה: שינויים בגיליון (פרטי/פעיל/שמות/נושא) נכנסים מיד מהסריקה האחרונה,
@@ -192,6 +193,8 @@ function addFile_(st, q, f) {
   if (st.seen[f.id]) return;
   if (!KEEP.test(f.mimeType)) return;
   if (excluded_(st, f.name, q)) return;
+  // מקור שסומן "רק עם כותרת": רק קבצים שבשמם יש לפחות שתי מילים בעברית
+  if (q.titled && (f.name.match(/[א-ת]{2,}/g) || []).length < 2) return;
   st.seen[f.id] = 1;
   const type = /^audio/.test(f.mimeType) ? 'a' : /^video/.test(f.mimeType) ? 'v' : f.mimeType === 'application/pdf' ? 'p' : 'd';
   const dur = f.videoMediaMetadata && f.videoMediaMetadata.durationMillis ? Math.round(f.videoMediaMetadata.durationMillis / 1000) : 0;
@@ -235,7 +238,7 @@ function handle_(st, q, r) {
         return;
       }
       const fi = st.folders.push([q.fi, f.name.trim(), q.si]) - 1;
-      st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: fi, depth: q.depth + 1, multi: 0, conf: q.conf || 0 });
+      st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: fi, depth: q.depth + 1, multi: 0, conf: q.conf || 0, titled: q.titled || 0 });
     } else if (!q.multi) {
       addFile_(st, q, f);
     }
