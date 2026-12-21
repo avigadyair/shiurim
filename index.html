@@ -757,6 +757,24 @@ function renderSearch(v){
  }
  const all = scored.map(x => x[1]);
  const files = applyFilters(all, v);
+ // תיקיות מתאימות: תיקייה ששמה תואם את החיפוש (ספר / מילים) ויש בה שיעורים מהתוצאות
+ const keys = P.words.concat(P.exact || []).concat(P.books.flatMap(b => b.keys));
+ const segHit = n => (P.words.length && P.words.every(w => n.includes(w))) || P.books.some(b => b.keys.some(k => hasWord(n, k))) || (P.exact || []).some(x => hasWord(n, x));
+ if (keys.length && files.length){
+  const folders = new Map();
+  for (const f of files){
+   for (let i = 0; i < f.path.length; i++){
+    const seg = f.path[i];
+    if (!segHit(norm(seg))) continue;
+    const k = f.rav + '|' + f.path.slice(0, i + 1).join('/');
+    const o = folders.get(k) || { r:f.rav, p:f.path.slice(0, i + 1), n:0 };
+    o.n++; folders.set(k, o);
+    break; // התיקייה הכי עליונה שמתאימה
+   }
+  }
+  const list = [...folders.values()].sort((a,b) => b.n - a.n).slice(0, 12);
+  if (list.length) pre += `<h2 class="sec" style="font-size:24px">תיקיות מתאימות</h2><div class="grid">${list.map(o => tile({ title:'📁 ' + dn(o.p[o.p.length-1], o.r), sub:`${o.r} · ${o.n.toLocaleString('he-IL')} שיעורים`, go:{ v:'folder', r:o.r, p:o.p } })).join('')}</div>`;
+ }
  renderList(files, `תוצאות`, 'נסה מילים אחרות, או חפש לפי שם הרב או הספר.', true, pre);
 }
 
