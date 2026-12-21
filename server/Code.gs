@@ -6,6 +6,7 @@
 
 const SHEET_ID = '1aUXnNVOO0Jt5Tb5mOxUBzs2Ik2VmedQQ1L6SYqYKlT8'; // הגיליון הפרטי עם רשימת המקורות
 const EXCL_SHEET = 'החרגות';
+const ALIAS_SHEET = 'שמות רבנים'; // שם כפי שמופיע בתיקייה -> שם מלא
 const STEP_MS = 270 * 1000;          // זמן עבודה מקסימלי לכל הרצה
 const RECRAWL_HOURS = 6;             // סריקה מלאה מחדש כל 6 שעות
 const BATCH = 30;                    // בקשות במקביל
@@ -54,6 +55,14 @@ function sources_() {
   });
   return out;
 }
+function aliases_() {
+  const out = {};
+  try {
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(ALIAS_SHEET);
+    sh.getDataRange().getValues().slice(1).forEach(function (r) { const a = String(r[0]).trim(), b = String(r[1]).trim(); if (a && b) out[a] = b; });
+  } catch (e) {}
+  return out;
+}
 function exclusions_() {
   try {
     const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(EXCL_SHEET);
@@ -71,7 +80,7 @@ function crawlStep() {
 
 function startCrawl_() {
   const src = sources_();
-  const st = { started: new Date().toISOString(), series: [], folders: [], files: [], queue: [], seen: {}, errors: [], excl: exclusions_() };
+  const st = { started: new Date().toISOString(), series: [], folders: [], files: [], queue: [], seen: {}, errors: [], excl: exclusions_(), alias: aliases_() };
   src.forEach(function (s) {
     const si = st.series.push({ rav: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id }) - 1;
     if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
@@ -201,6 +210,7 @@ function canonRavs_(st) {
   const known = {}, byLast = {}, pref = {};
   st.series.forEach(function (x) {
     x.rav = clean(x.rav);
+    if (st.alias && st.alias[x.rav]) x.rav = st.alias[x.rav];
     if (x.via) return;
     known[x.rav] = 1;
     const w = x.rav.replace(/["״']/g, '').split(' '); const last = w[w.length - 1];
@@ -225,6 +235,8 @@ function canonRavs_(st) {
     return w.join(' ');
   };
   st.series.forEach(function (x) { if (x.via) x.rav = resolve(x.rav, x.priv); });
+  const al = st.alias || {};
+  st.series.forEach(function (x) { if (al[x.rav]) x.rav = al[x.rav]; });
 }
 
 function build_(st, priv) {
