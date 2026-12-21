@@ -220,7 +220,7 @@ function canonRavs_(st) {
     if (!/^ר'?$/.test(w[1])) for (let k = 3; k < w.length; k++) { const p = w.slice(0, k).join(' '); if (pref[p] > 1) { w = p.split(' '); break; } }
     // 3. שם משפחה בלבד ("הרב קשתיאל" -> "הרב אליעזר קשתיאל"), או רב מוכר שרשום רק בשם משפחה, באותו סוג מקור (ציבורי/פנימי)
     const last = w[w.length - 1].replace(/["״']/g, '');
-    const c = byLast[last] ? Object.keys(byLast[last]).filter(function (n) { return byLast[last][n] === priv; }) : [];
+    const c = byLast[last] ? Object.keys(byLast[last]).filter(function (n) { return byLast[last][n] === priv && /^הרב /.test(n); }) : [];
     if (c.length === 1 && (w.length === 2 || c[0].split(' ').length === 2) && !/^ר'?$/.test(w[1])) return c[0];
     return w.join(' ');
   };
