@@ -44,13 +44,14 @@ function sources_() {
   const out = [];
   rows.forEach(function (r, i) {
     const url = String(r[3] || '');
-    const m = url.match(/(?:folders\/|id=|file\/d\/)([A-Za-z0-9_-]{10,})/);
+    const yt = (url.match(/[?&]list=([A-Za-z0-9_-]{10,})/) || [])[1];
+    const m = yt ? [0, yt] : url.match(/(?:folders\/|id=|file\/d\/)([A-Za-z0-9_-]{10,})/);
     if (!m) return;
     if (String(r[5]).trim() === 'לא') return;               // עמודת "פעיל"
     const rk = (url.match(/resourcekey=([A-Za-z0-9_-]+)/) || [])[1] || '';
     out.push({
       row: i + 2, rav: String(r[0]).trim(), series: String(r[1]).trim(), topic: String(r[2]).trim(),
-      id: m[1], rk: rk, isFile: /file\/d\//.test(url),
+      id: m[1], rk: rk, isFile: /file\/d\//.test(url), yt: yt ? 1 : 0,
       priv: /^(כן|v|✓|true|פנימי)$/i.test(String(r[4]).trim()),
       multi: String(r[6]).trim() === 'כמה רבנים',
       conf: /כנס/.test(String(r[6])),
@@ -106,6 +107,7 @@ function refreshSettings_(st) { st.excl = exclusions_(); st.alias = aliases_(); 
 function addSource_(st, s) {
   const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0 }) - 1;
   if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
+  if (s.yt) { const yfi = st.folders.push([-1, s.series || s.rav, si]) - 1; st.queue.push({ yt: 1, id: s.id, si: si, fi: yfi }); return; }
   const fi = st.folders.push([-1, s.series || s.rav, si]) - 1;
   st.queue.push({ id: s.id, rk: s.rk, si: si, fi: fi, depth: 0, multi: s.multi ? 1 : 0, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0 });
 }
@@ -127,7 +129,7 @@ function applySheet_() {
   });
   refreshSettings_(st);
   st.queue = []; st.errors = st.errors || [];
-  st.seen = {}; st.files.forEach(function (f) { st.seen[f[0]] = 1; });
+  st.seen = {}; st.files.forEach(function (f) { st.seen[(f[3] === 'y' ? 'y' : '') + f[0]] = 1; });
   src.forEach(function (x) { if (!have[x.id]) addSource_(st, x); });
   st.partial = st.queue.length ? 1 : 0;
   return st;
@@ -149,7 +151,14 @@ function crawlStepLocked_() {
   }
   const token = ScriptApp.getOAuthToken();
   while (st.queue.length && Date.now() - t0 < STEP_MS) {
-    const batch = st.queue.splice(0, BATCH);
+    if (st.queue[0].yt) {
+      const q = st.queue.shift();
+      try { youtubePage_(st, q); }
+      catch (e) { st.errors.push({ id: q.id, si: q.si, code: 'yt', msg: String(e.message).slice(0, 200) }); }
+      continue;
+    }
+    const batch = [];
+    while (batch.length < BATCH && st.queue.length && !st.queue[0].yt) batch.push(st.queue.shift());
     const reqs = batch.map(function (q) { return request_(q, token); });
     let res;
     try { res = UrlFetchApp.fetchAll(reqs); }
@@ -182,6 +191,34 @@ function request_(q, token) {
     url = 'https://www.googleapis.com/drive/v3/files?' + Object.keys(p).map(function (k) { return k + '=' + encodeURIComponent(p[k]); }).join('&');
   }
   return { url: url, headers: h, muteHttpExceptions: true };
+}
+
+/* פלייליסט ביוטיוב: רשימת הסרטונים (שם, אורך, תאריך) דרך שירות YouTube – בלי להוריד דבר; באתר הם מוטמעים בנגן של יוטיוב */
+function youtubePage_(st, q) {
+  const r = YouTube.PlaylistItems.list('snippet,contentDetails', { playlistId: q.id, maxResults: 50, pageToken: q.page || '' });
+  if (r.nextPageToken) st.queue.unshift({ yt: 1, id: q.id, si: q.si, fi: q.fi, page: r.nextPageToken });
+  const items = (r.items || []).filter(function (it) {
+    const t = it.snippet && it.snippet.title;
+    return t && t !== 'Private video' && t !== 'Deleted video';
+  });
+  if (!items.length) return;
+  const ids = items.map(function (it) { return it.contentDetails.videoId; });
+  const dur = {};
+  const v = YouTube.Videos.list('contentDetails,status', { id: ids.join(','), maxResults: 50 });
+  (v.items || []).forEach(function (x) {
+    if (x.status && x.status.embeddable === false) return; // בעלי הערוץ חסמו הטמעה
+    const m = String(x.contentDetails.duration).match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || [];
+    dur[x.id] = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  });
+  items.forEach(function (it) {
+    const id = it.contentDetails.videoId;
+    if (dur[id] === undefined || st.seen['y' + id]) return;
+    if (dur[id] && dur[id] < 120) return; // קטעים קצרים (פחות משתי דקות) לא נכנסים
+    const name = it.snippet.title.trim();
+    if (excluded_(st, name, q)) return;
+    st.seen['y' + id] = 1;
+    st.files.push([id, name, q.fi, 'y', 0, dur[id], String(it.contentDetails.videoPublishedAt || it.snippet.publishedAt || '').slice(0, 10)]);
+  });
 }
 
 function excluded_(st, name, q) {

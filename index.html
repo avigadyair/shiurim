@@ -103,7 +103,7 @@ h2.sec small{font:400 14px Rubik,sans-serif;color:var(--mute)}
 .row.now{border-color:var(--clay2)}
 .play{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--pine);color:#f6efe2;display:grid;place-items:center}
 .play svg{width:20px;height:20px}
-.row.t-p .play{background:var(--clay)}.row.t-v .play{background:#3f6f8b}.row.t-d .play{background:#7a6a3b}
+.row.t-y .play{background:#a23b32}.row.t-p .play{background:var(--clay)}.row.t-v .play{background:#3f6f8b}.row.t-d .play{background:#7a6a3b}
 .meta{flex:1;display:flex;flex-direction:column;gap:2px}
 .meta b{font-weight:500;line-height:1.3;word-break:break-word}
 .meta small{color:var(--mute);font-size:13px;line-height:1.35}
@@ -227,6 +227,7 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
    <button class="pill" data-v="books" aria-pressed="false">עץ ספרים</button>
    <button class="pill" data-v="fav" aria-pressed="false">מועדפים</button>
    <button class="pill" data-v="recent" aria-pressed="false">האזנתי לאחרונה</button>
+   <button class="pill" id="ytBtn" aria-pressed="true">שיעורים מיוטיוב: מוצגים</button>
   </div>
   <div class="stat" id="stat">טוען את רשימת השיעורים…</div>
  </div>
@@ -243,7 +244,7 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
  <ul class="tree" id="bookTree"></ul>
 </div></div>
 
-<div id="viewer"><div class="vh"><b id="vTitle"></b><a id="vOpen" target="_blank" rel="noopener">פתיחה בדרייב</a><button id="vX">סגירה</button></div><iframe id="vFrame" allow="autoplay" title="תצוגת קובץ"></iframe></div>
+<div id="viewer"><div class="vh"><b id="vTitle"></b><a id="vOpen" target="_blank" rel="noopener">פתיחה בדרייב</a><button id="vX">סגירה</button></div><iframe id="vFrame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="תצוגת קובץ"></iframe></div>
 
 <div id="player" aria-label="נגן">
  <div class="pl1">
@@ -361,7 +362,7 @@ function ingest(idx, priv){
  idx.series.forEach(s => { const x = { rav: RENAME[s[0]] || s[0], title:s[1], topic:s[2], via:s[3], conf:s[4], priv }; if (!priv && NOT_PUBLIC(x)) x.skip = 1; S.series.push(x); });
  const folders = idx.folders.map(f => ({ parent:f[0], name:f[1], s: seriesBase + f[2] }));
  folders.forEach(f => { const p = []; let x = f; let guard = 0; while (x && guard++ < 30){ p.unshift(x.name); x = x.parent === -1 ? null : folders[x.parent]; } f.path = p; f.npath = p.map(norm); });
- const known = new Set(S.files.map(f => f.id));
+ const known = new Set(S.files.concat(S.ytHidden || []).map(f => f.id));
  let n = 0;
  for (const r of idx.files){
   if (known.has(r[0])) continue;
@@ -450,7 +451,7 @@ async function load(){
  if (pub.cached){ ingest(pub.cached, false); afterLoad(true); }
  try {
   const j = await pub.fresh;
-  if (j && j.files){ S.files = S.files.filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(j, false); S.updated = j.updated; afterLoad(); }
+  if (j && j.files){ S.files = S.files.filter(f => f.priv); S.ytHidden = (S.ytHidden || []).filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(j, false); S.updated = j.updated; afterLoad(); }
  } catch(e){ if (!pub.cached){ $('#stat').textContent = 'לא הצלחתי לטעון את הרשימה. בדוק חיבור לאינטרנט ונסה שוב.'; } }
  loadPrivate();
 }
@@ -463,10 +464,19 @@ async function loadPrivate(){
   if (r.cached) { ingest(r.cached, true); afterLoad(true); }
   const j = await r.fresh;
   if (j && j.ok === false){ toast('המפתח האישי לא תקין'); LS.set('key',''); S.priv=false; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f=>!f.priv); rebuildMaps(); render(); return; }
-  if (j && j.files){ S.files = S.files.filter(f => !f.priv); ingest(j, true); afterLoad(); }
+  if (j && j.files){ S.files = S.files.filter(f => !f.priv); S.ytHidden = (S.ytHidden || []).filter(f => !f.priv); ingest(j, true); afterLoad(); }
  } catch(e){}
 }
+// הצגה / הסתרה של שיעורים מיוטיוב (נשמר במכשיר)
+const showYT = () => LS.get('yt', true) !== false;
+function applyYT(){
+ S.ytHidden = S.ytHidden || [];
+ if (showYT()){ if (S.ytHidden.length){ S.files.push(...S.ytHidden); S.ytHidden = []; } }
+ else { S.ytHidden.push(...S.files.filter(f => f.type === 'y')); S.files = S.files.filter(f => f.type !== 'y'); }
+ const b = $('#ytBtn'); if (b){ b.setAttribute('aria-pressed', String(showYT())); b.textContent = 'שיעורים מיוטיוב: ' + (showYT() ? 'מוצגים' : 'מוסתרים'); b.style.display = (S.files.concat(S.ytHidden).some(f => f.type === 'y')) ? '' : 'none'; }
+}
 function afterLoad(fromCache){
+ applyYT();
  S.loaded = true;
  const nR = S.ravs.size, nF = S.files.filter(f => !f.host).length;
  $('#stat').textContent = nF ? `${nF.toLocaleString('he-IL')} שיעורים · ${nR} רבנים ומקורות` + (S.priv ? ' · כולל השיעורים האישיים' : '') : (fromCache ? '' : 'הרשימה עדיין נבנית – נסה שוב בעוד כמה דקות.');
@@ -533,7 +543,7 @@ function matchFile(f, P){
 let VIEW = { v:'home' }, LIMIT = 60;
 function go(v, push=true){
  VIEW = v; LIMIT = 60;
- document.querySelectorAll('#nav .pill').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (v.v==='search'?'':v.v))));
+ document.querySelectorAll('#nav .pill[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === (v.v==='search'?'':v.v))));
  if (push) history.pushState(v, '', '#' + encodeURIComponent(JSON.stringify(v)));
  render(); window.scrollTo({ top: 0 });
 }
@@ -639,7 +649,7 @@ function renderList(files, title, emptyMsg, keepOrder, pre=''){
  $('#view').innerHTML = h;
  const sel = $('#sort'); if (sel){ sel.value = sort; sel.onchange = () => { LS.set('sort', sel.value); render(); }; }
 }
-const ICON = { a:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', v:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', p:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>', d:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
+const ICON = { y:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', a:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', v:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', p:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>', d:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
 const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
@@ -650,17 +660,17 @@ function rowHTML(f){
  const playing = PL.file && PL.file.id === f.id;
  const pos = POS[f.id], dur = f.dur || (pos && pos.d);
  const est = !dur && f.type === 'a' && f.kb ? Math.round(minutesOf(f)) : 0;
- const kind = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך' }[f.type];
+ const kind = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך', y:'יוטיוב' }[f.type];
  const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : est ? ` · כ-${est} דק׳` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
  const prog = pos && pos.d ? `<div class="prog"><i style="width:${Math.min(100, pos.t/pos.d*100)}%"></i></div>` : '';
  const att = f.att && f.att.length ? `<div class="att">${f.att.map(a => `<button data-play="${esc(a.id)}">📄 ${esc(a.type === 'p' ? 'דף מקורות' : 'מסמך')}${f.att.length > 1 ? ': ' + esc(a.name) : ''}</button>`).join('')}</div>` : '';
- return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts"><button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדה" title="הורדה">${DL}</button><button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
+ return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts">${f.type === 'y' ? '' : `<button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדה" title="הורדה">${DL}</button>`}<button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
 }
 /* ---------- סינון: רב / נושא / ספר / סוג ---------- */
-const TYPE_NAMES = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך' };
+const TYPE_NAMES = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך', y:'יוטיוב' };
 // אורך שיעור בדקות: לפי מה שידוע (וידאו / שיעור ששמעת), ולשמע אחר – הערכה לפי גודל הקובץ (~64kbps)
 function minutesOf(f){
- if (f.type !== 'a' && f.type !== 'v') return 0;
+ if (f.type !== 'a' && f.type !== 'v' && f.type !== 'y') return 0;
  const d = f.dur || (POS[f.id] && POS[f.id].d);
  if (d) return d / 60;
  return f.type === 'a' && f.kb ? f.kb / 480 : 0;
@@ -824,7 +834,8 @@ function srcFor(f){
  if (f.rk) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + '&resourcekey=' + encodeURIComponent(f.rk);
  return 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?alt=media&key=' + KEY;
 }
-function driveView(f, preview){ return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + (preview ? '/preview' : '/view') + (f.rk ? '?resourcekey=' + encodeURIComponent(f.rk) : ''); }
+function driveView(f, preview){
+ if (f.type === 'y') return preview ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(f.id) + '?autoplay=1&rel=0&modestbranding=1' : 'https://www.youtube.com/watch?v=' + encodeURIComponent(f.id); return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + (preview ? '/preview' : '/view') + (f.rk ? '?resourcekey=' + encodeURIComponent(f.rk) : ''); }
 function openFile(f){
  if (f.type !== 'a') return openViewer(f);
  if (PL.file && PL.file.id === f.id){ audio.paused ? audio.play() : audio.pause(); return; }
@@ -877,7 +888,7 @@ $('#speed').textContent = LS.get('rate',1) + '×';
 $('#speed').onclick = () => { const r = RATES[(RATES.indexOf(Number(LS.get('rate',1))) + 1) % RATES.length]; LS.set('rate', r); audio.playbackRate = r; $('#speed').textContent = r + '×'; };
 function openViewer(f){
  if (!audio.paused) audio.pause();
- $('#vTitle').textContent = f.name; $('#vOpen').href = driveView(f, false); $('#vFrame').src = driveView(f, true);
+ $('#vTitle').textContent = f.name; $('#vOpen').href = driveView(f, false); $('#vOpen').textContent = f.type === 'y' ? 'פתיחה ביוטיוב' : 'פתיחה בדרייב'; $('#vFrame').src = driveView(f, true);
  $('#viewer').classList.add('on');
  RECENT = [f.id].concat(RECENT.filter(x => x !== f.id)).slice(0, 60); LS.set('recent', RECENT);
 }
@@ -938,11 +949,12 @@ document.addEventListener('change', e => {
  const v = Object.assign({}, VIEW); v[s.dataset.filt] = s.value; delete v.fs; if (!s.value) delete v[s.dataset.filt];
  if (v.v === 'search') { VIEW = v; LIMIT = 60; history.replaceState(v,'','#'+encodeURIComponent(JSON.stringify(v))); render(); } else go(v);
 });
-$('#nav').addEventListener('click', e => { const b = e.target.closest('.pill'); if (!b) return; if (b.dataset.v === 'books') return openBooks(); $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:b.dataset.v }); });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('.pill'); if (!b) return;
+ if (b.id === 'ytBtn'){ LS.set('yt', !showYT()); applyYT(); rebuildMaps(); afterLoad(); toast(showYT() ? 'שיעורים מיוטיוב מוצגים' : 'שיעורים מיוטיוב מוסתרים'); return; } if (b.dataset.v === 'books') return openBooks(); $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:b.dataset.v }); });
 let qt;
 $('#q').addEventListener('input', () => {
  const q = $('#q').value; $('#sbox').classList.toggle('has', !!q);
- clearTimeout(qt); qt = setTimeout(() => { if (q.trim()) { const push = VIEW.v !== 'search'; VIEW = { v:'search', q }; LIMIT = 60; if (push) history.pushState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); else history.replaceState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); document.querySelectorAll('#nav .pill').forEach(b => b.setAttribute('aria-pressed','false')); render(); } else go({ v:'home' }); }, 220);
+ clearTimeout(qt); qt = setTimeout(() => { if (q.trim()) { const push = VIEW.v !== 'search'; VIEW = { v:'search', q }; LIMIT = 60; if (push) history.pushState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); else history.replaceState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); document.querySelectorAll('#nav .pill[data-v]').forEach(b => b.setAttribute('aria-pressed','false')); render(); } else go({ v:'home' }); }, 220);
 });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') $('#q').blur(); });
 $('#clr').onclick = () => { $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:'home' }); $('#q').focus(); };
