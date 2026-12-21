@@ -313,12 +313,25 @@ function build_(st, priv) {
   const used = {};
   st.files.forEach(function (f) { if (keepSeries[st.folders[f[2]][2]]) { let i = f[2]; while (i !== -1 && !used[i]) { used[i] = 1; i = st.folders[i][0]; } } });
   const fmap = {}, folders = [], smap = {}, series = [];
+  const chain = {};
   st.folders.forEach(function (d, i) {
     if (!used[i]) return;
-    const s = d[2];
-    if (smap[s] === undefined) { smap[s] = series.length; const x = st.series[s]; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0]); }
+    const s = d[2], x = st.series[s];
+    if (smap[s] === undefined) { smap[s] = series.length; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0]); }
+    let parent = d[0] === -1 ? -1 : fmap[d[0]];
+    let name = (st.fnames && st.fnames[d[1]]) || d[1];
+    if (d[0] === -1 && !x.via) {
+      // שם הסדרה בגיליון קובע את שם התיקייה הראשית; "א / ב" = תיקייה ב בתוך תיקייה א
+      const segs = String(x.title || x.rav).split(/\s*\/\s*/).filter(String);
+      name = segs.pop() || name;
+      segs.forEach(function (sg, k) {
+        const key = x.rav + '|' + segs.slice(0, k + 1).join('/');
+        if (chain[key] === undefined) { chain[key] = folders.length; folders.push([parent, sg, smap[s]]); }
+        parent = chain[key];
+      });
+    }
     fmap[i] = folders.length;
-    folders.push([d[0] === -1 ? -1 : fmap[d[0]], (st.fnames && st.fnames[d[1]]) || d[1], smap[s]]);
+    folders.push([parent, name, smap[s]]);
   });
   // כפילויות: אותו שיעור (שם + גודל) אצל אותו רב נשאר פעם אחת בלבד
   const dup = {};
