@@ -10,7 +10,7 @@ const ALIAS_SHEET = 'שמות רבנים'; // שם כפי שמופיע בתיק�
 const FOLDER_SHEET = 'שמות תיקיות'; // שם תיקייה בדרייב -> שם שיוצג באתר
 const MSG_SHEET = 'הודעות';
 const STEP_MS = 270 * 1000;          // זמן עבודה מקסימלי לכל הרצה
-const RECRAWL_HOURS = 6;             // סריקה מלאה מחדש כל 6 שעות
+const RECRAWL_HOURS = 24;            // סריקה מלאה מחדש פעם ביום (מכסת גוגל: 20,000 בקשות ביום)
 const BATCH = 30;                    // בקשות במקביל
 const KEEP = /^(audio|video)\/|^application\/pdf$|^application\/vnd\.google-apps\.document$|^application\/(msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/;
 const RAV_RE = /^(?:[\d\s.\-_]*(?:שיעורי|שיעור|סדרת|מאת|דברי)?\s*|.*\s[-–]\s)(?:ה?רב|הגאון|הרה"ג|הרה״ג|מו"ר|מו״ר|רבי|הרבנית|חכם)\s+([^–_(),.0-9|]{2,40}?)(?=\s*\||\s+[-–]\s|[–_(),.0-9]|$)/;
@@ -94,14 +94,41 @@ function crawlStep() {
 }
 
 function startCrawl_() {
-  const src = sources_();
-  const st = { started: new Date().toISOString(), series: [], folders: [], files: [], queue: [], seen: {}, errors: [], excl: exclusions_(), alias: aliases_(), fnames: folderNames_() };
-  src.forEach(function (s) {
-    const si = st.series.push({ rav: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, conf: s.conf ? 1 : 0 }) - 1;
-    if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
-    const fi = st.folders.push([-1, s.series || s.rav, si]) - 1;
-    st.queue.push({ id: s.id, rk: s.rk, si: si, fi: fi, depth: 0, multi: s.multi ? 1 : 0, conf: s.conf ? 1 : 0 });
+  const st = { started: new Date().toISOString(), series: [], folders: [], files: [], queue: [], seen: {}, errors: [] };
+  refreshSettings_(st);
+  sources_().forEach(function (src) { addSource_(st, src); });
+  return st;
+}
+
+function refreshSettings_(st) { st.excl = exclusions_(); st.alias = aliases_(); st.fnames = folderNames_(); st.canon = 0; }
+
+function addSource_(st, s) {
+  const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0 }) - 1;
+  if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
+  const fi = st.folders.push([-1, s.series || s.rav, si]) - 1;
+  st.queue.push({ id: s.id, rk: s.rk, si: si, fi: fi, depth: 0, multi: s.multi ? 1 : 0, conf: s.conf ? 1 : 0 });
+}
+
+/* עדכון בלי סריקה: שינויים בגיליון (פרטי/פעיל/שמות/נושא) נכנסים מיד מהסריקה האחרונה,
+   ומקורות חדשים נסרקים לבד – בלי לסרוק מחדש את כל השאר */
+function applySheet_() {
+  const st = read_('LAST_FILE', 'crawl-last.json');
+  if (!st.series || !st.series.length) return null;
+  const src = sources_(), byId = {}, have = {};
+  src.forEach(function (x) { byId[x.id] = x; });
+  st.series.forEach(function (x) {
+    have[x.base] = 1;
+    const s = byId[x.base];
+    x.hide = s ? 0 : 1; // מקור שנמחק או סומן "פעיל: לא"
+    if (!s) return;
+    x.priv = s.priv ? 1 : 0; x.conf = s.conf ? 1 : 0;
+    if (x.via) x.rav = x.rav0; else { x.rav = s.rav; x.title = s.series; x.topic = s.topic; }
   });
+  refreshSettings_(st);
+  st.queue = []; st.errors = st.errors || [];
+  st.seen = {}; st.files.forEach(function (f) { st.seen[f[0]] = 1; });
+  src.forEach(function (x) { if (!have[x.id]) addSource_(st, x); });
+  st.partial = st.queue.length ? 1 : 0;
   return st;
 }
 
@@ -110,14 +137,26 @@ function crawlStepLocked_() {
   let st = read_('STATE_FILE', 'crawl-state.json');
   if (!st.queue || !st.queue.length) {
     const last = Number(props_().getProperty('LAST_DONE') || 0);
-    if (st.started && Date.now() - last < RECRAWL_HOURS * 3600e3) return 'idle';
-    st = startCrawl_();
+    if (!st.started || Date.now() - last >= RECRAWL_HOURS * 3600e3) st = startCrawl_();
+    else {
+      const built = Number(props_().getProperty('LAST_BUILD') || 0);
+      if (DriveApp.getFileById(SHEET_ID).getLastUpdated().getTime() <= built) return 'idle';
+      st = applySheet_();
+      if (!st) st = startCrawl_();
+      else if (!st.queue.length) { finish_(st, true); return 'rebuilt'; }
+    }
   }
   const token = ScriptApp.getOAuthToken();
   while (st.queue.length && Date.now() - t0 < STEP_MS) {
     const batch = st.queue.splice(0, BATCH);
     const reqs = batch.map(function (q) { return request_(q, token); });
-    const res = UrlFetchApp.fetchAll(reqs);
+    let res;
+    try { res = UrlFetchApp.fetchAll(reqs); }
+    catch (e) { // למשל מכסת הבקשות היומית: שומרים את המצב וממשיכים בפעם הבאה
+      st.queue = batch.concat(st.queue);
+      write_('STATE_FILE', 'crawl-state.json', st);
+      return 'paused: ' + e.message;
+    }
     res.forEach(function (r, i) { handle_(st, batch[i], r); });
   }
   if (st.queue.length) { write_('STATE_FILE', 'crawl-state.json', st); return 'continue ' + st.queue.length; }
@@ -187,15 +226,15 @@ function handle_(st, q, r) {
         if (m) {
           const base = st.series[q.si];
           const name = cleanRav_(f.name, m);
-          const si = st.series.push({ rav: name, title: '', topic: base.topic, priv: base.priv, row: base.row, id: f.id, via: base.rav }) - 1;
-          const fi = st.folders.push([-1, (st.fnames && st.fnames[f.name.trim()]) || f.name.trim(), si]) - 1;
+          const si = st.series.push({ rav: name, rav0: name, title: '', topic: base.topic, priv: base.priv, row: base.row, id: f.id, base: base.base, via: base.rav }) - 1;
+          const fi = st.folders.push([-1, f.name.trim(), si]) - 1;
           st.queue.push({ id: f.id, rk: f.resourceKey || '', si: si, fi: fi, depth: q.depth + 1, multi: 0 });
         } else if (q.depth < 2) {
           st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: q.fi, depth: q.depth + 1, multi: 1 });
         }
         return;
       }
-      const fi = st.folders.push([q.fi, (st.fnames && st.fnames[f.name.trim()]) || f.name.trim(), q.si]) - 1;
+      const fi = st.folders.push([q.fi, f.name.trim(), q.si]) - 1;
       st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: fi, depth: q.depth + 1, multi: 0, conf: q.conf || 0 });
     } else if (!q.multi) {
       addFile_(st, q, f);
@@ -209,14 +248,17 @@ function cleanRav_(folderName, m) {
   return n.split(/\s+/).slice(0, 4).join(' ');
 }
 
-function finish_(st) {
+function finish_(st, rebuildOnly) {
   // מסירים תיקיות ריקות וסדרות ריקות, ומפצלים לציבורי/פנימי
   const out = { pub: build_(st, 0), priv: build_(st, 1) };
   write_('PUBLIC_FILE', 'index-public.json', out.pub);
   write_('PRIVATE_FILE', 'index-private.json', out.priv);
   write_('REPORT_FILE', 'crawl-report.json', { done: new Date().toISOString(), started: st.started, files: st.files.length, folders: st.folders.length, errors: st.errors.map(function (e) { return Object.assign({ rav: st.series[e.si].rav, title: st.series[e.si].title }, e); }) });
   write_('STATE_FILE', 'crawl-state.json', { started: st.started, queue: [] });
-  props_().setProperty('LAST_DONE', String(Date.now()));
+  // שומרים את הסריקה (בלי השמות המעובדים) כדי שאפשר יהיה לעדכן מהגיליון בלי לסרוק שוב
+  write_('LAST_FILE', 'crawl-last.json', { started: st.started, series: st.series, folders: st.folders, files: st.files, errors: st.errors });
+  props_().setProperty('LAST_BUILD', String(Date.now()));
+  if (!rebuildOnly && !st.partial) props_().setProperty('LAST_DONE', String(Date.now()));
   CacheService.getScriptCache().removeAll(['pubv']);
 }
 
@@ -225,6 +267,7 @@ function canonRavs_(st) {
   const clean = function (n) { return n.replace(/[|]/g, ' ').replace(/\s+(זצ"?ל|זצוק"?ל|שליט"?א)$/, '').replace(/\s+/g, ' ').trim(); };
   const known = {}, byLast = {}, pref = {};
   st.series.forEach(function (x) {
+    if (x.via && x.rav0) x.rav = x.rav0;
     x.rav = clean(x.rav);
     if (st.alias && st.alias[x.rav] && st.alias[x.rav].to) x.rav = st.alias[x.rav].to;
     if (x.via) return;
@@ -272,7 +315,7 @@ function build_(st, priv) {
     const s = d[2];
     if (smap[s] === undefined) { smap[s] = series.length; const x = st.series[s]; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0]); }
     fmap[i] = folders.length;
-    folders.push([d[0] === -1 ? -1 : fmap[d[0]], d[1], smap[s]]);
+    folders.push([d[0] === -1 ? -1 : fmap[d[0]], (st.fnames && st.fnames[d[1]]) || d[1], smap[s]]);
   });
   // כפילויות: אותו שיעור (שם + גודל) אצל אותו רב נשאר פעם אחת בלבד
   const dup = {};

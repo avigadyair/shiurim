@@ -114,6 +114,9 @@ h2.sec small{font:400 14px Rubik,sans-serif;color:var(--mute)}
 .filters select{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:7px 12px;min-height:42px;max-width:100%;font-weight:500}
 .filters select:has(option:checked:not([value=""])){border-color:var(--clay2);background:#f4d9c955}
 .clearf{border:0;background:none;color:var(--clay);font-weight:500;padding:6px 8px}
+.callout{margin:18px 0 0;background:var(--card);border:2px dashed var(--clay2);border-radius:var(--r);padding:14px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.callout p{margin:0;flex:1 1 260px;font-size:15px}
+.callout button{border:0;background:var(--clay);color:#fff;border-radius:999px;padding:9px 16px;font-weight:700}
 .secbar{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 0}
 .secbar button{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:500;display:inline-flex;gap:6px;align-items:center}
 .secbar svg{width:18px;height:18px}
@@ -247,7 +250,7 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
 </dialog>
 <dialog id="msgDlg">
  <h3>שליחת הודעה</h3>
- <p class="note">ההודעה תגיע ישירות למנהל האתר. כתובת המייל שלו לא מוצגת.</p>
+ <p class="note">יש לכם מה להגיד? משהו לא במקום? יש לכם שיעורים נוספים בדרייב שאפשר לשתף עם הציבור? יש שיעורים באתר שלא אמורים להתפרסם? כתבו כאן – ההודעה תגיע ישירות למנהל האתר.</p>
  <input id="msgName" placeholder="השם שלך (לא חובה)" autocomplete="name">
  <input id="msgContact" placeholder="טלפון או מייל לחזרה (לא חובה)">
  <textarea id="msgText" rows="5" placeholder="מה תרצה לכתוב?" style="width:100%;border:2px solid var(--line);background:var(--paper);border-radius:18px;padding:10px 16px;font:inherit;color:inherit;resize:vertical"></textarea>
@@ -538,7 +541,7 @@ function renderHome(){
  const ravs = [...S.ravs.values()].sort((a,b) => b.n - a.n);
  const topics = [...S.topics.entries()].sort((a,b) => b[1]-a[1]);
  const rec = RECENT.slice(0,4).map(id => S.files.find(f => f.id === id)).filter(Boolean);
- let h = '';
+ let h = `<div class="callout"><p>יש לכם מה להגיד? משהו לא במקום? יש לכם שיעורים נוספים בדרייב שאפשר לשתף עם הציבור? יש שיעורים באתר שלא אמורים להתפרסם?</p><button data-msg="1">שילחו הודעה למנהל האתר כאן &gt;&gt;</button></div>`;
  if (rec.length) h += `<h2 class="sec">להמשיך מאיפה שעצרת</h2><div class="list">${rec.map(rowHTML).join('')}</div>`;
  h += `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'topic',t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
  h += `<h2 class="sec">רבנים <small>${S.ravs.size}</small></h2><div class="grid">${ravs.slice(0,24).map(r => tile({ title:r.name, sub:`${r.n.toLocaleString('he-IL')} שיעורים`, priv:r.priv, color: topicColor([...r.topics.entries()].sort((a,b)=>b[1]-a[1])[0][0]), go:{v:'rav',r:r.name} })).join('')}</div>`;
@@ -823,6 +826,7 @@ function renderLesson(v){
 document.addEventListener('click', e => {
  const g = e.target.closest('[data-go]'); if (g){ e.preventDefault(); go(JSON.parse(g.dataset.go)); return; }
  const p = e.target.closest('[data-play]'); if (p){ const f = S.files.find(x => x.id === p.dataset.play); if (f) openFile(f); return; }
+ if (e.target.closest('[data-msg]')){ $('#msgDlg').showModal(); return; }
  const sf = e.target.closest('[data-setf]'); if (sf){ const v = Object.assign({}, VIEW, JSON.parse(sf.dataset.setf)); if (v.fs === null) delete v.fs; if (JSON.parse(sf.dataset.setf).fr) delete v.fs; go(v); return; }
  if (e.target.closest('[data-clearf]')){ const v = Object.assign({}, VIEW); delete v.fr; delete v.ft; delete v.fb; delete v.ty; delete v.fs; go(v); return; }
  const dl = e.target.closest('[data-dl]'); if (dl){ const f = S.files.find(x => x.id === dl.dataset.dl); if (f) downloadFile(f); return; }
