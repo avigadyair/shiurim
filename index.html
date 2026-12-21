@@ -336,10 +336,13 @@ async function getJSON(url, cacheKey){
  return { cached, fresh };
 }
 
+// עד שהשרת יסרוק מחדש (פעם ביום): שמות מתוקנים, ומקורות שהועברו ל"רק אצלי" לא מוצגים לציבור
+const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'" };
+const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || s.rav === 'הרב ראובן ששון' || (s.rav === 'הרב חיים בן שושן' && s.title === 'בית אל');
 function ingest(idx, priv){
  if (!idx || !idx.files) return 0;
  const seriesBase = S.series.length;
- idx.series.forEach(s => S.series.push({ rav:s[0], title:s[1], topic:s[2], via:s[3], conf:s[4], priv }));
+ idx.series.forEach(s => { const x = { rav: RENAME[s[0]] || s[0], title:s[1], topic:s[2], via:s[3], conf:s[4], priv }; if (!priv && NOT_PUBLIC(x)) x.skip = 1; S.series.push(x); });
  const folders = idx.folders.map(f => ({ parent:f[0], name:f[1], s: seriesBase + f[2] }));
  folders.forEach(f => { const p = []; let x = f; let guard = 0; while (x && guard++ < 30){ p.unshift(x.name); x = x.parent === -1 ? null : folders[x.parent]; } f.path = p; f.npath = p.map(norm); });
  const known = new Set(S.files.map(f => f.id));
@@ -347,6 +350,7 @@ function ingest(idx, priv){
  for (const r of idx.files){
   if (known.has(r[0])) continue;
   const fo = folders[r[2]]; const se = S.series[fo.s];
+  if (se.skip) continue;
   const nname = norm(r[1]);
   // זיהוי ספרים: פעם אחת לכל תיקייה, ולכל קובץ רק לפי השם שלו
   if (!fo.books){ fo.books = detectBooks(fo.npath.slice(se.title ? 0 : 1)); fo.own = detectBooks(fo.npath.slice(1)); }
