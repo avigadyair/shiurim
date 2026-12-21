@@ -48,7 +48,7 @@ h1{white-space:nowrap;font:700 clamp(34px,8.5vw,64px)/.9 Karantina,"Frank Ruhl L
 .iconbtn{background:#ffffff18;border:0;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;color:#f6efe2;flex:none}
 .iconbtn svg{width:22px;height:22px}
 .top{flex-wrap:nowrap}.top .iconbtn{width:42px;height:42px}
-@media(max-width:420px){.brand svg{width:46px;height:46px}.top{gap:6px}.tag{display:none}}
+@media(max-width:420px){.brand svg{width:42px;height:42px}.top{gap:6px}.tag{display:none}h1{font-size:31px}}
 .iconbtn.on{background:var(--sun);color:var(--pine)}
 .searchbox{position:relative;z-index:1;margin:18px 0 0;display:flex;align-items:center;background:var(--card);border-radius:999px;padding:6px 8px 6px 6px;box-shadow:0 10px 0 -4px #0000001f}
 .searchbox svg{width:22px;height:22px;margin:0 12px 0 6px;color:var(--clay);flex:none}
@@ -56,6 +56,13 @@ h1{white-space:nowrap;font:700 clamp(34px,8.5vw,64px)/.9 Karantina,"Frank Ruhl L
 input[type=search]::-webkit-search-cancel-button{display:none}
 .searchbox .clr{border:0;background:var(--paper2);border-radius:50%;width:36px;height:36px;display:none}
 .searchbox.has .clr{display:block}
+.hf{position:relative;z-index:1;display:flex;gap:6px;overflow-x:auto;padding:12px 0 0;scrollbar-width:none;align-items:center}
+.hf::-webkit-scrollbar{display:none}
+.hf .lbl{flex:none;font-size:13px;color:#cfdcd6;font-weight:500}
+.hf select{flex:none;max-width:200px;background:#ffffff1a;color:#f6efe2;border:2px solid #f6efe244;border-radius:999px;padding:5px 10px;min-height:38px;font-size:14px}
+.hf select option,.hf select optgroup{color:#22302e;background:#fff}
+.hf select.on{background:#f6efe2;color:var(--pine);border-color:#f6efe2;font-weight:700}
+.hf .clr2{flex:none;border:0;background:none;color:var(--sun);font-weight:700;padding:4px 8px}
 .under{position:relative;z-index:1;display:flex;gap:8px;overflow-x:auto;padding:14px 0 20px;scrollbar-width:none}
 .under::-webkit-scrollbar{display:none}
 .pill{flex:none;border:2px solid #f6efe244;background:none;color:#f6efe2;border-radius:999px;padding:7px 16px;font-weight:500;min-height:40px;white-space:nowrap}
@@ -204,6 +211,7 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
    <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="למשל: הרב קשתיאל אורות התשובה, פרשת וישב, ליקוטי מוהר״ן…" aria-label="חיפוש">
    <button class="clr" id="clr" aria-label="ניקוי">✕</button>
   </div>
+  <div class="hf" id="hf" aria-label="סינון"></div>
   <div class="under" id="nav">
    <button class="pill" data-v="home" aria-pressed="true">ראשי</button>
    <button class="pill" data-v="ravs" aria-pressed="false">רבנים</button>
@@ -527,6 +535,7 @@ function render(){
  const view = $('#view'), und = $('#und');
  und.innerHTML = '';
  if (!S.loaded){ return; }
+ headerFilters();
  const v = VIEW;
  if (v.v === 'search') return renderSearch(v);
  if (v.v === 'ravs') return renderRavs();
@@ -534,9 +543,14 @@ function render(){
  if (v.v === 'books'){ openBooks(); VIEW = { v:'home' }; return renderHome(); }
  if (v.v === 'rav') return renderRav(v);
  if (v.v === 'folder') return renderFolder(v);
- if (v.v === 'topic') return renderFacet(S.files.filter(f => f.topic === v.t && !f.host), 'נושא: ' + v.t, v, 'שיעורים בנושא ' + v.t);
+ if (v.v === 'topic'){ VIEW = { v:'browse', ft:v.t }; return render(); }
+ if (v.v === 'browse'){
+  const parts = [v.fr, v.ft, v.fb && findNode(v.fb) && findNode(v.fb).n, v.fl && LEN[v.fl] && LEN[v.fl][0], v.ty && TYPE_NAMES[v.ty]].filter(Boolean);
+  const t = parts.length ? parts.join(' · ') : 'כל השיעורים';
+  return renderFacet(S.files.filter(f => !f.host), t, v, 'שיעורים: ' + t);
+ }
  if (v.v === 'file') return renderLesson(v);
- if (v.v === 'book') { const node = findNode(v.id); return renderFacet(S.files.filter(f => !f.host && fileInNode(f, node)), node ? node.n : '', v, 'שיעורים על ' + (node ? node.n : '')); }
+ if (v.v === 'book') { VIEW = { v:'browse', fb:v.id }; return render(); }
  if (v.v === 'fav') return renderList(S.files.filter(f => FAV.has(f.id)), 'מועדפים', 'עוד לא סימנת מועדפים. לחץ על הלב ליד שיעור.');
  if (v.v === 'recent') { const m = new Map(S.files.map(f => [f.id, f])); return renderList(RECENT.map(id => m.get(id)).filter(Boolean), 'האזנתי לאחרונה', 'עוד לא האזנת לשיעורים.', true); }
  renderHome();
@@ -551,7 +565,7 @@ function renderHome(){
  const rec = RECENT.slice(0,4).map(id => S.files.find(f => f.id === id)).filter(Boolean);
  let h = `<div class="callout"><p>יש לכם מה להגיד? משהו לא במקום? יש לכם שיעורים נוספים בדרייב שאפשר לשתף עם הציבור? יש שיעורים באתר שלא אמורים להתפרסם?</p><button data-msg="1">שילחו הודעה למנהל האתר כאן &gt;&gt;</button></div>`;
  if (rec.length) h += `<h2 class="sec">להמשיך מאיפה שעצרת</h2><div class="list">${rec.map(rowHTML).join('')}</div>`;
- h += `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'topic',t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
+ h += `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'browse',ft:t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
  h += `<h2 class="sec">רבנים <small>${S.ravs.size}</small></h2><div class="grid">${ravs.slice(0,24).map(r => tile({ title:r.name, sub:`${r.n.toLocaleString('he-IL')} שיעורים`, priv:r.priv, color: topicColor([...r.topics.entries()].sort((a,b)=>b[1]-a[1])[0][0]), go:{v:'rav',r:r.name} })).join('')}</div>`;
  if (ravs.length > 24) h += `<button class="more" data-go='{"v":"ravs"}'>לכל הרבנים</button>`;
  $('#view').innerHTML = h;
@@ -562,7 +576,7 @@ function renderRavs(){
 }
 function renderTopics(){
  const topics = [...S.topics.entries()].sort((a,b) => b[1]-a[1]);
- let h = `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'topic',t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
+ let h = `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'browse',ft:t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
  $('#view').innerHTML = h;
 }
 function renderRav(v){
@@ -627,17 +641,56 @@ function fmtT(s){ s = Math.max(0, Math.floor(s||0)); const h = Math.floor(s/3600
 function rowHTML(f){
  const playing = PL.file && PL.file.id === f.id;
  const pos = POS[f.id], dur = f.dur || (pos && pos.d);
+ const est = !dur && f.type === 'a' && f.kb ? Math.round(minutesOf(f)) : 0;
  const kind = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך' }[f.type];
- const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
+ const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : est ? ` · כ-${est} דק׳` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
  const prog = pos && pos.d ? `<div class="prog"><i style="width:${Math.min(100, pos.t/pos.d*100)}%"></i></div>` : '';
  const att = f.att && f.att.length ? `<div class="att">${f.att.map(a => `<button data-play="${esc(a.id)}">📄 ${esc(a.type === 'p' ? 'דף מקורות' : 'מסמך')}${f.att.length > 1 ? ': ' + esc(a.name) : ''}</button>`).join('')}</div>` : '';
  return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts"><button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדה" title="הורדה">${DL}</button><button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
 }
 /* ---------- סינון: רב / נושא / ספר / סוג ---------- */
 const TYPE_NAMES = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך' };
+// אורך שיעור בדקות: לפי מה שידוע (וידאו / שיעור ששמעת), ולשמע אחר – הערכה לפי גודל הקובץ (~64kbps)
+function minutesOf(f){
+ if (f.type !== 'a' && f.type !== 'v') return 0;
+ const d = f.dur || (POS[f.id] && POS[f.id].d);
+ if (d) return d / 60;
+ return f.type === 'a' && f.kb ? f.kb / 480 : 0;
+}
+const LEN = { s:['עד 20 דקות', m => m > 0 && m <= 20], m:['20–45 דקות', m => m > 20 && m <= 45], l:['45–75 דקות', m => m > 45 && m <= 75], x:['יותר משעה ורבע', m => m > 75] };
 function applyFilters(files, v){
  const L = v.fb ? new Set(leaves(findNode(v.fb) || { n:'' })) : null;
- return files.filter(f => (!v.fr || f.rav === v.fr || f.also === v.fr) && (!v.ft || f.topic === v.ft) && (!v.ty || f.type === v.ty) && (!L || f.books.some(b => L.has(b.node))));
+ const lf = v.fl && LEN[v.fl] && LEN[v.fl][1];
+ return files.filter(f => (!v.fr || f.rav === v.fr || f.also === v.fr) && (!v.ft || f.topic === v.ft) && (!v.ty || f.type === v.ty) && (!L || f.books.some(b => L.has(b.node))) && (!lf || lf(minutesOf(f))));
+}
+/* סינון קבוע בראש האתר: רב / נושא / ספר או קטגוריה / אורך / סוג */
+function headerFilters(){
+ const v = VIEW;
+ const base = S.files.filter(f => !f.host);
+ const cnt = (k, fn) => countBy(applyFilters(base, { ...v, [k]:'' }), fn);
+ const opt = (m, cur, all, label = x => x, sort = (a,b) => b[1]-a[1]) => `<option value="">${all}</option>` + [...m.entries()].sort(sort).map(([k,n]) => `<option value="${esc(k)}"${k===cur?' selected':''}>${esc(label(k))} (${n.toLocaleString('he-IL')})</option>`).join('');
+ const ravs = cnt('fr', f => [f.rav, f.also]);
+ const topics = cnt('ft', f => f.topic);
+ const bookCnt = cnt('fb', f => f.books.map(b => b.node));
+ const count = n => n.c ? n.c.reduce((s,c) => s + count(c), 0) : (bookCnt.get(n) || 0);
+ let books = '<option value="">ספר / קטגוריה</option>';
+ for (const top of BOOK_TREE){
+  const c = count(top); if (!c) continue;
+  books += `<optgroup label="${esc(top.n)}"><option value="${esc(top.id)}"${v.fb===top.id?' selected':''}>כל ${esc(top.n)} (${c.toLocaleString('he-IL')})</option>`;
+  const walk = (n, pre) => { for (const ch of (n.c||[])){ const k = count(ch); if (!k) continue; books += `<option value="${esc(ch.id)}"${v.fb===ch.id?' selected':''}>${pre}${esc(ch.n)} (${k.toLocaleString('he-IL')})</option>`; if (ch.c) walk(ch, pre + '· '); } };
+  walk(top, ''); books += '</optgroup>';
+ }
+ const lens = cnt('fl', f => { const m = minutesOf(f); return Object.keys(LEN).find(k => LEN[k][1](m)); });
+ const types = cnt('ty', f => f.type);
+ const sel = (k, html) => `<select data-hf="${k}" class="${v[k] ? 'on' : ''}">${html}</select>`;
+ let h = '<span class="lbl">סינון:</span>';
+ h += sel('fr', opt(ravs, v.fr, 'רב'));
+ h += sel('ft', opt(topics, v.ft, 'נושא'));
+ h += sel('fb', books);
+ h += sel('fl', opt(lens, v.fl, 'אורך', k => LEN[k][0], (a,b) => 'smlx'.indexOf(a[0]) - 'smlx'.indexOf(b[0])));
+ h += sel('ty', opt(types, v.ty, 'סוג', t => TYPE_NAMES[t]));
+ if (v.fr || v.ft || v.fb || v.fl || v.ty) h += '<button class="clr2" data-clearf="1">ניקוי ✕</button>';
+ $('#hf').innerHTML = h;
 }
 function countBy(files, fn){ const m = new Map(); for (const f of files) for (const k of [].concat(fn(f))) if (k) m.set(k, (m.get(k)||0) + 1); return m; }
 function filterBar(base, v){
@@ -657,7 +710,7 @@ function filterBar(base, v){
 }
 function renderFacet(base, title, v, shareTitle){
  const files = applyFilters(base, v);
- let h = `<h2 class="sec">${esc(title)} <small>${files.length.toLocaleString('he-IL')} שיעורים</small></h2>` + shareBar(v, shareTitle) + filterBar(base, v);
+ let h = `<h2 class="sec">${esc(title)} <small>${files.length.toLocaleString('he-IL')} שיעורים</small></h2>` + shareBar(v, shareTitle);
  const ravs = countBy(files, f => f.rav);
  if (!v.fr && ravs.size > 1){
   h += `<h2 class="sec" style="font-size:24px">לפי רבנים</h2><div class="grid">${[...ravs.entries()].sort((a,b) => b[1]-a[1]).map(([r,n]) => `<button class="tile" data-setf='${esc(JSON.stringify({fr:r}))}'><b>${esc(r)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
@@ -704,7 +757,7 @@ function renderSearch(v){
  }
  const all = scored.map(x => x[1]);
  const files = applyFilters(all, v);
- renderList(files, `תוצאות`, 'נסה מילים אחרות, או חפש לפי שם הרב או הספר.', true, pre + (all.length > 5 ? filterBar(all, v) : ''));
+ renderList(files, `תוצאות`, 'נסה מילים אחרות, או חפש לפי שם הרב או הספר.', true, pre);
 }
 
 /* ---------- עץ ספרים ---------- */
@@ -732,7 +785,7 @@ $('#bookQ').oninput = e => buildBookTree(e.target.value);
 $('#bookTree').addEventListener('click', e => {
  const b = e.target.closest('[data-book]'); if (!b) return;
  if (e.target.closest('summary') && !e.target.closest('button')) return;
- e.preventDefault(); closeBooks(); go({ v:'book', id:b.dataset.book });
+ e.preventDefault(); closeBooks(); go({ v:'browse', fb:b.dataset.book });
 });
 
 /* ---------- נגן ---------- */
@@ -836,7 +889,7 @@ document.addEventListener('click', e => {
  const p = e.target.closest('[data-play]'); if (p){ const f = S.files.find(x => x.id === p.dataset.play); if (f) openFile(f); return; }
  if (e.target.closest('[data-msg]')){ $('#msgDlg').showModal(); return; }
  const sf = e.target.closest('[data-setf]'); if (sf){ const v = Object.assign({}, VIEW, JSON.parse(sf.dataset.setf)); if (v.fs === null) delete v.fs; if (JSON.parse(sf.dataset.setf).fr) delete v.fs; go(v); return; }
- if (e.target.closest('[data-clearf]')){ const v = Object.assign({}, VIEW); delete v.fr; delete v.ft; delete v.fb; delete v.ty; delete v.fs; go(v); return; }
+ if (e.target.closest('[data-clearf]')){ const v = Object.assign({}, VIEW); ['fr','ft','fb','ty','fl','fs'].forEach(k => delete v[k]); go(v.v === 'browse' && Object.keys(v).length === 1 ? { v:'home' } : v); return; }
  const dl = e.target.closest('[data-dl]'); if (dl){ const f = S.files.find(x => x.id === dl.dataset.dl); if (f) downloadFile(f); return; }
  const sh = e.target.closest('[data-share]'); if (sh){ const f = S.files.find(x => x.id === sh.dataset.share); if (f) share(f.name, linkFor({ v:'file', id:f.id }), `${f.name} – ${f.rav}`); return; }
  const sv = e.target.closest('[data-sharev]'); if (sv){ const o = JSON.parse(sv.dataset.sharev); share(o.title, linkFor(o.view), o.title + ' – במאגר השיעורים'); return; }
@@ -844,6 +897,17 @@ document.addEventListener('click', e => {
  if (e.target.id === 'more'){ LIMIT += 60; const y = scrollY; render(); scrollTo(0, y); }
 });
 document.addEventListener('change', e => {
+ const hfSel = e.target.closest('[data-hf]');
+ if (hfSel){
+  const k = hfSel.dataset.hf, val = hfSel.value;
+  let v;
+  if (VIEW.v === 'search' || VIEW.v === 'browse') v = Object.assign({}, VIEW);
+  else { v = { v:'browse' }; if (VIEW.v === 'rav' || VIEW.v === 'folder') v.fr = VIEW.r; }
+  if (val) v[k] = val; else delete v[k];
+  delete v.fs;
+  if (v.v === 'search'){ VIEW = v; LIMIT = 60; history.replaceState(v,'','#'+encodeURIComponent(JSON.stringify(v))); render(); } else go(v);
+  return;
+ }
  const s = e.target.closest('[data-filt]'); if (!s) return;
  const v = Object.assign({}, VIEW); v[s.dataset.filt] = s.value; delete v.fs; if (!s.value) delete v[s.dataset.filt];
  if (v.v === 'search') { VIEW = v; LIMIT = 60; history.replaceState(v,'','#'+encodeURIComponent(JSON.stringify(v))); render(); } else go(v);
