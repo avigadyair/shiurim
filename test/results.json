@@ -1,0 +1,24 @@
+{
+ "mode": "debug",
+ "steps": [
+  {
+   "name": "האפליקציה רצה אחרי פתיחה",
+   "ok": true
+  },
+  {
+   "name": "חיבור לדף באפליקציה",
+   "ok": false
+  },
+  {
+   "name": "רשימת השיעורים נטענה",
+   "ok": false,
+   "items": null
+  },
+  {
+   "name": "שגיאה בבדיקה",
+   "ok": false,
+   "error": "AttributeError(\"'NoneType' object has no attribute 'send'\")"
+  }
+ ],
+ "ok": false
+}
