@@ -594,7 +594,12 @@ $('#bookTree').addEventListener('click', e => {
 const PL = { file:null };
 const audio = $('#audio');
 const PLAY_I = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-function srcFor(f){ return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + (f.rk ? '&resourcekey=' + encodeURIComponent(f.rk) : ''); }
+// מפתח ה-API של גוגל (מוגבל לאתרי avigadyair.github.io) – משמיע קבצים ששותפו לכל מי שיש לו קישור
+const KEY = 'AIzaSyBociU9iYwEuHmN_sekafxJUyejwU106nA';
+function srcFor(f){
+ if (f.rk) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + '&resourcekey=' + encodeURIComponent(f.rk);
+ return 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?alt=media&key=' + KEY;
+}
 function driveView(f, preview){ return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + (preview ? '/preview' : '/view') + (f.rk ? '?resourcekey=' + encodeURIComponent(f.rk) : ''); }
 function openFile(f){
  if (f.type !== 'a') return openViewer(f);
