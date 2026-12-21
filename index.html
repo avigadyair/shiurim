@@ -664,15 +664,15 @@ function renderFacet(base, title, v, shareTitle){
  let list = files.filter(f => pre.every((x,i) => f.path[i] === x));
  let d = pre.length;
  while (true){
-  const g = countBy(list, f => f.path[d]);
-  if (g.size === 1 && list.every(f => f.path.length > d + 1)) { d++; continue; }
+  const g = countBy(list.filter(f => f.path.length > d), f => f.path[d]);
+  if (g.size === 1 && list.filter(f => f.path.length > d + 1).length > list.length / 2) { d++; continue; }
   break;
  }
- const groups = countBy(list, f => f.path[d]);
+ const groups = countBy(list.filter(f => f.path.length > d), f => f.path[d]);
  const r = v.fr || (list[0] && list[0].rav);
  if (pre.length) h += `<nav class="crumbs"><button data-setf='${esc(JSON.stringify({fs:null}))}'>הכול</button>${pre.map((x,i) => `<span>›</span><button data-setf='${esc(JSON.stringify({fs:pre.slice(0,i+1)}))}'>${esc(dn(x, r))}</button>`).join('')}</nav>`;
- if (groups.size > 1){
-  const prefix = list[0].path.slice(0, d);
+ if (groups.size > 1 || (groups.size === 1 && list.some(f => f.path.length <= d))){
+  const prefix = list.find(f => f.path.length > d).path.slice(0, d);
   h += `<h2 class="sec" style="font-size:24px">לפי סדרות ותיקיות</h2><div class="grid">${[...groups.entries()].sort((a,b) => byNum(a[0],b[0])).map(([k,n]) => `<button class="tile" data-setf='${esc(JSON.stringify({fs:prefix.concat(k)}))}'><b>${esc(dn(k, r))}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
   const direct = list.filter(f => f.path.length <= d);
   if (direct.length) { h += `<h2 class="sec" style="font-size:24px">שיעורים נוספים</h2>`; return renderList(direct, null, '', false, h); }
