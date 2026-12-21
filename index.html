@@ -47,6 +47,8 @@ h1{white-space:nowrap;font:700 clamp(34px,8.5vw,64px)/.9 Karantina,"Frank Ruhl L
 .tag{font-size:14px;color:#cfdcd6;margin-top:2px}
 .iconbtn{background:#ffffff18;border:0;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;color:#f6efe2;flex:none}
 .iconbtn svg{width:22px;height:22px}
+.top{flex-wrap:nowrap}.top .iconbtn{width:42px;height:42px}
+@media(max-width:420px){.brand svg{width:46px;height:46px}.top{gap:6px}.tag{display:none}}
 .iconbtn.on{background:var(--sun);color:var(--pine)}
 .searchbox{position:relative;z-index:1;margin:18px 0 0;display:flex;align-items:center;background:var(--card);border-radius:999px;padding:6px 8px 6px 6px;box-shadow:0 10px 0 -4px #0000001f}
 .searchbox svg{width:22px;height:22px;margin:0 12px 0 6px;color:var(--clay);flex:none}
@@ -101,6 +103,16 @@ h2.sec small{font:400 14px Rubik,sans-serif;color:var(--mute)}
 .meta small button{border:0;background:none;padding:0;color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .prog{height:4px;border-radius:4px;background:var(--paper2);overflow:hidden;margin-top:4px}
 .prog i{display:block;height:100%;background:var(--sun)}
+.acts{display:flex;gap:2px;flex:none}
+.act{border:0;background:none;width:38px;height:38px;border-radius:50%;color:var(--mute);display:grid;place-items:center}
+.act:hover{background:var(--paper2)}
+.act svg{width:20px;height:20px}
+.att{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.att button{border:0;background:var(--paper2);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--clay);font-weight:500}
+@media(max-width:480px){.act.dl{display:none}}
+.secbar{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 0}
+.secbar button{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:500;display:inline-flex;gap:6px;align-items:center}
+.secbar svg{width:18px;height:18px}
 .fav{flex:none;border:0;background:none;width:40px;height:40px;border-radius:50%;color:var(--mute)}
 .fav[aria-pressed=true]{color:var(--clay)}
 .fav svg{width:22px;height:22px}
@@ -176,11 +188,13 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
     <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#e8b04a"/><path d="M14 22c6-3 12-3 18 1v24c-6-4-12-4-18-1z" fill="#f6efe2"/><path d="M50 22c-6-3-12-3-18 1v24c6-4 12-4 18-1z" fill="#fffaf1"/><path d="M32 23v24" stroke="#24413f" stroke-width="2.5"/><path d="M41 31c2 2 2 6 0 8M45 28c4 4 4 10 0 14" stroke="#c4623a" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
     <div><h1>מאגר שיעורים</h1><div class="tag" id="tag">רבנים, סדרות וספרים – במקום אחד</div></div>
    </a>
+   <button class="iconbtn" id="shareApp" aria-label="שיתוף האתר" title="שיתוף האתר"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button>
+   <button class="iconbtn" id="msgBtn" aria-label="שליחת הודעה" title="שליחת הודעה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
    <button class="iconbtn" id="lockBtn" aria-label="כניסה אישית" title="כניסה אישית"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
   </div>
   <div class="searchbox" id="sbox">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-   <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="למשל: קלנר אורות התשובה, פרשת וישב, ליקוטי מוהר״ן…" aria-label="חיפוש">
+   <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="למשל: קשתיאל אורות התשובה, פרשת וישב, ליקוטי מוהר״ן…" aria-label="חיפוש">
    <button class="clr" id="clr" aria-label="ניקוי">✕</button>
   </div>
   <div class="under" id="nav">
@@ -223,10 +237,19 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
 
 <dialog id="keyDlg">
  <h3>כניסה אישית</h3>
- <p class="note" id="keyNote">עם המפתח האישי יופיעו גם השיעורים שגלויים רק לך (מסומנים במנעול).</p>
- <input id="keyIn" type="password" autocomplete="current-password" placeholder="המפתח האישי">
+ <p class="note" id="keyNote">עם הקוד האישי יופיעו גם השיעורים שגלויים רק לך (מסומנים במנעול).</p>
+ <input id="keyIn" type="password" autocomplete="current-password" placeholder="הקוד האישי" inputmode="numeric">
  <div class="row2"><button id="keyOut">יציאה</button><button id="keyCancel">ביטול</button><button class="go" id="keyGo">כניסה</button></div>
 </dialog>
+<dialog id="msgDlg">
+ <h3>שליחת הודעה</h3>
+ <p class="note">ההודעה תגיע ישירות למנהל האתר. כתובת המייל שלו לא מוצגת.</p>
+ <input id="msgName" placeholder="השם שלך (לא חובה)" autocomplete="name">
+ <input id="msgContact" placeholder="טלפון או מייל לחזרה (לא חובה)">
+ <textarea id="msgText" rows="5" placeholder="מה תרצה לכתוב?" style="width:100%;border:2px solid var(--line);background:var(--paper);border-radius:18px;padding:10px 16px;font:inherit;color:inherit;resize:vertical"></textarea>
+ <div class="row2" style="margin-top:10px"><button id="msgCancel">ביטול</button><button class="go" id="msgSend">שליחה</button></div>
+</dialog>
+<dialog id="lessonDlg"><div id="lessonBox"></div><div class="row2" style="margin-top:12px"><button id="lessonX">סגירה</button></div></dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -318,18 +341,43 @@ function ingest(idx, priv){
   const fo = folders[r[2]]; const se = S.series[fo.s];
   const nname = norm(r[1]);
   const books = detectBooks(fo.npath.slice(se.title ? 0 : 1).concat(nname));
-  let topic = se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
+  // נושא: לפי הספר שמזוהה בשם השיעור או בתיקייה, ואם אין – לפי הנושא שבגיליון
+  const own = detectBooks([nname].concat(fo.npath.slice(1)));
+  let topic = (own[0] && own[0].topic) || se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
   const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via };
   f.hay = norm([f.rav, f.via, f.path.join(' '), f.name, f.topic].join(' '));
   f.nname = nname;
+  f.fo = r[2] + ':' + seriesBase; f.fi = fo;
   S.files.push(f); n++;
  }
+ attachSheets();
  rebuildMaps();
  return n;
+}
+// דף מקורות / סיכום ששייך לשיעור מסוים מוצמד לשיעור ולא מופיע בנפרד
+const SHEET_WORDS = /(^| )(דף|דפי|מקורות|מקורת|סיכום|סיכומים|מראי|מקומות|מ"מ|pdf|שיעור|הקלטה|הקלטת|קובץ)(?= |$)/g;
+function lessonKey(nname){ return nname.replace(SHEET_WORDS,' ').replace(/\s+/g,' ').trim(); }
+function nums(nname){ return (nname.match(/\d+/g) || []).join('-'); }
+function attachSheets(){
+ const byFolder = new Map();
+ for (const f of S.files){ if (f.host) continue; const a = byFolder.get(f.fo) || []; a.push(f); byFolder.set(f.fo, a); }
+ for (const list of byFolder.values()){
+  const media = list.filter(f => f.type === 'a' || f.type === 'v');
+  const docs = list.filter(f => (f.type === 'p' || f.type === 'd') && !f.host);
+  if (!media.length || !docs.length) continue;
+  const byKey = new Map(), byNum = new Map(), numCount = new Map();
+  media.forEach(m => { byKey.set(lessonKey(m.nname), m); const k = nums(m.nname); if (k){ numCount.set(k, (numCount.get(k)||0)+1); byNum.set(k, m); } });
+  for (const d of docs){
+   let m = byKey.get(lessonKey(d.nname));
+   if (!m){ const k = nums(d.nname); if (k && numCount.get(k) === 1 && docs.filter(x => nums(x.nname) === k).length === 1) m = byNum.get(k); }
+   if (m){ d.host = m.id; (m.att = m.att || []).push(d); }
+  }
+ }
 }
 function rebuildMaps(){
  S.ravs = new Map(); S.topics = new Map(); S.books = new Map();
  for (const f of S.files){
+  if (f.host) continue;
   const r = S.ravs.get(f.rav) || { name:f.rav, n:0, priv:true, series:new Set(), topics:new Map() };
   r.n++; r.priv = r.priv && f.priv; r.series.add(f.path[0]); r.topics.set(f.topic, (r.topics.get(f.topic)||0)+1); S.ravs.set(f.rav, r);
   S.topics.set(f.topic, (S.topics.get(f.topic)||0)+1);
@@ -371,7 +419,7 @@ async function loadPrivate(){
 }
 function afterLoad(fromCache){
  S.loaded = true;
- const nR = S.ravs.size, nF = S.files.length;
+ const nR = S.ravs.size, nF = S.files.filter(f => !f.host).length;
  $('#stat').textContent = nF ? `${nF.toLocaleString('he-IL')} שיעורים · ${nR} רבנים ומקורות` + (S.priv ? ' · כולל השיעורים האישיים' : '') : (fromCache ? '' : 'הרשימה עדיין נבנית – נסה שוב בעוד כמה דקות.');
  buildBookTree();
  render();
@@ -453,8 +501,9 @@ function render(){
  if (v.v === 'books'){ openBooks(); VIEW = { v:'home' }; return renderHome(); }
  if (v.v === 'rav') return renderRav(v);
  if (v.v === 'folder') return renderFolder(v);
- if (v.v === 'topic') return renderList(S.files.filter(f => f.topic === v.t), `נושא: ${v.t}`);
- if (v.v === 'book') { const node = findNode(v.id); return renderList(S.files.filter(f => fileInNode(f, node)), node ? node.n : ''); }
+ if (v.v === 'topic') return renderList(S.files.filter(f => f.topic === v.t), `נושא: ${v.t}`, '', false, shareBar(v, 'שיעורים בנושא ' + v.t));
+ if (v.v === 'file') return renderLesson(v);
+ if (v.v === 'book') { const node = findNode(v.id); return renderList(S.files.filter(f => fileInNode(f, node)), node ? node.n : '', '', false, shareBar(v, 'שיעורים על ' + (node ? node.n : ''))); }
  if (v.v === 'fav') return renderList(S.files.filter(f => FAV.has(f.id)), 'מועדפים', 'עוד לא סימנת מועדפים. לחץ על הלב ליד שיעור.');
  if (v.v === 'recent') { const m = new Map(S.files.map(f => [f.id, f])); return renderList(RECENT.map(id => m.get(id)).filter(Boolean), 'האזנתי לאחרונה', 'עוד לא האזנת לשיעורים.', true); }
  renderHome();
@@ -484,27 +533,28 @@ function renderTopics(){
  $('#view').innerHTML = h;
 }
 function renderRav(v){
- const files = S.files.filter(f => f.rav === v.r);
+ const files = S.files.filter(f => f.rav === v.r && !f.host);
  const groups = new Map();
  for (const f of files){ const k = f.path[0]; groups.set(k, (groups.get(k)||0)+1); }
+ if (groups.size === 1) return renderFolder({ v:'folder', r:v.r, p:[[...groups.keys()][0]], single:1 });
  let h = crumbs([{ t:'רבנים', go:{v:'ravs'} }, { t:v.r }]);
- h += `<h2 class="sec">${esc(v.r)} <small>${files.length.toLocaleString('he-IL')} שיעורים</small></h2>`;
- if (groups.size > 1 || (groups.size === 1 && hasSub(files, 1))) h += `<div class="grid">${[...groups.entries()].map(([k,n]) => tile({ title:k, sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:[k]} })).join('')}</div>`;
- else return renderList(files, v.r, '', false, h);
- h += `<div class="bar"><span>כל השיעורים של ${esc(v.r)}</span></div>`;
- renderList(files, null, '', false, h);
+ h += `<h2 class="sec">${esc(v.r)} <small>${files.length.toLocaleString('he-IL')} שיעורים</small></h2>` + shareBar({v:'rav',r:v.r}, v.r);
+ h += `<div class="grid" style="margin-top:12px">${[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'he',{numeric:true})).map(([k,n]) => tile({ title:dn(k), sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:[k]} })).join('')}</div>`;
+ $('#view').innerHTML = h;
 }
 function hasSub(files, depth){ return files.some(f => f.path.length > depth); }
 function renderFolder(v){
- const files = S.files.filter(f => f.rav === v.r && v.p.every((p,i) => f.path[i] === p));
+ const files = S.files.filter(f => f.rav === v.r && !f.host && v.p.every((p,i) => f.path[i] === p));
  const subs = new Map(), direct = [];
  for (const f of files){ if (f.path.length > v.p.length){ const k = f.path[v.p.length]; subs.set(k, (subs.get(k)||0)+1); } else direct.push(f); }
  let c = [{ t:'רבנים', go:{v:'ravs'} }, { t:v.r, go:{v:'rav',r:v.r} }];
- v.p.forEach((p,i) => c.push(i === v.p.length-1 ? { t:p } : { t:p, go:{v:'folder',r:v.r,p:v.p.slice(0,i+1)} }));
- let h = crumbs(c) + `<h2 class="sec">${esc(v.p[v.p.length-1])} <small>${files.length.toLocaleString('he-IL')}</small></h2>`;
- if (subs.size) h += `<div class="grid">${[...subs.entries()].sort((a,b)=>a[0].localeCompare(b[0],'he',{numeric:true})).map(([k,n]) => tile({ title:k, sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:v.p.concat(k)} })).join('')}</div>`;
+ v.p.forEach((p,i) => { if (i === 0 && v.single) return; c.push(i === v.p.length-1 ? { t:dn(p) } : { t:dn(p), go:{v:'folder',r:v.r,p:v.p.slice(0,i+1),single:v.single} }); });
+ let h = crumbs(c) + `<h2 class="sec">${esc(v.single && v.p.length === 1 ? v.r : dn(v.p[v.p.length-1]))} <small>${files.length.toLocaleString('he-IL')}</small></h2>` + shareBar({v:'folder',r:v.r,p:v.p,single:v.single}, v.single && v.p.length === 1 ? v.r : v.r + ' – ' + dn(v.p[v.p.length-1]));
+ if (subs.size) h += `<div class="grid">${[...subs.entries()].sort((a,b)=>a[0].localeCompare(b[0],'he',{numeric:true})).map(([k,n]) => tile({ title:dn(k), sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:v.p.concat(k),single:v.single} })).join('')}</div>`;
+ if (subs.size && direct.length) h += `<h2 class="sec" style="font-size:24px">שיעורים בתיקייה הזו</h2>`;
  renderList(subs.size ? direct : files, null, subs.size && !direct.length ? ' ' : '', false, h);
 }
+const dn = s => String(s).replace(/^\d{1,3}(?=[^\d\s.:\-])/, '').replace(/^\d{1,3}[.\-)]\s*/, '').trim() || s;
 function crumbs(items){
  return `<nav class="crumbs">${items.map((x,i) => (i?'<span>›</span>':'') + (x.go ? `<button data-go='${esc(JSON.stringify(x.go))}'>${esc(x.t)}</button>` : `<span>${esc(x.t)}</span>`)).join('')}</nav>`;
 }
@@ -517,6 +567,7 @@ function renderList(files, title, emptyMsg, keepOrder, pre=''){
   else if (sort === 'new') files.sort((a,b) => (b.date||'').localeCompare(a.date||''));
   else if (sort === 'old') files.sort((a,b) => (a.date||'').localeCompare(b.date||''));
  }
+ files = files.filter(f => !f.host);
  CUR_LIST = files;
  let h = pre;
  if (title) h += `<h2 class="sec">${esc(title)} <small>${files.length.toLocaleString('he-IL')}</small></h2>`;
@@ -528,6 +579,8 @@ function renderList(files, title, emptyMsg, keepOrder, pre=''){
  const sel = $('#sort'); if (sel){ sel.value = sort; sel.onchange = () => { LS.set('sort', sel.value); render(); }; }
 }
 const ICON = { a:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', v:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>', p:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>', d:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
+const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
+const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 const HEART = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>';
 const HEART0 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>';
@@ -538,7 +591,8 @@ function rowHTML(f){
  const kind = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך' }[f.type];
  const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
  const prog = pos && pos.d ? `<div class="prog"><i style="width:${Math.min(100, pos.t/pos.d*100)}%"></i></div>` : '';
- return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${prog}</div><button class="fav" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div>`;
+ const att = f.att && f.att.length ? `<div class="att">${f.att.map(a => `<button data-play="${esc(a.id)}">📄 ${esc(a.type === 'p' ? 'דף מקורות' : 'מסמך')}${f.att.length > 1 ? ': ' + esc(a.name) : ''}</button>`).join('')}</div>` : '';
+ return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts"><button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדה" title="הורדה">${DL}</button><button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
 }
 function renderSearch(v){
  const P = parseQuery(v.q || '');
@@ -550,7 +604,7 @@ function renderSearch(v){
  P.types.forEach(t => chips.push(['type','סוג',{a:'שמע',v:'וידאו',p:'PDF'}[t]]));
  if (chips.length) und.innerHTML = `<span class="note">הבנתי שאתה מחפש:</span>` + chips.map(c => `<span class="chip ${c[0]}"><i>${c[1]}</i><b>${esc(c[2])}</b></span>`).join('') + (P.words.length ? `<span class="chip free"><i>מילים</i><b>${esc(P.words.join(' '))}</b></span>` : '');
  const scored = [];
- for (const f of S.files){ const s = matchFile(f, P); if (s) scored.push([s, f]); }
+ for (const f of S.files){ if (f.host) continue; const s = matchFile(f, P); if (s) scored.push([s, f]); }
  scored.sort((a,b) => b[0]-a[0] || a[1].name.localeCompare(b[1].name, 'he', {numeric:true}));
  let pre = '';
  // רבנים/סדרות שמתאימים לשם בלבד
@@ -659,10 +713,39 @@ function openViewer(f){
 }
 $('#vX').onclick = () => { $('#viewer').classList.remove('on'); $('#vFrame').src = 'about:blank'; };
 
+/* ---------- שיתוף והורדה ---------- */
+const SITE = 'https://avigadyair.github.io/shiurim/';
+const linkFor = v => SITE + '#' + encodeURIComponent(JSON.stringify(v));
+async function share(title, url, text){
+ const data = { title, text: text || title, url };
+ try { if (navigator.share) { await navigator.share(data); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+ try { await navigator.clipboard.writeText((text ? text + '\n' : '') + url); toast('הקישור הועתק – אפשר להדביק בוואטסאפ'); }
+ catch(e){ prompt('העתק את הקישור:', url); }
+}
+function shareBar(view, title){
+ return `<div class="secbar"><button data-sharev='${esc(JSON.stringify({view, title}))}'>${SHARE} שיתוף ${view.v === 'rav' || (view.single && view.p.length === 1) ? 'הרב' : view.v === 'folder' ? 'הסדרה' : 'הרשימה'}</button></div>`;
+}
+function downloadFile(f){
+ const u = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + (f.rk ? '&resourcekey=' + encodeURIComponent(f.rk) : '');
+ const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+}
+function renderLesson(v){
+ const f = S.files.find(x => x.id === v.id);
+ if (!f){ $('#view').innerHTML = `<div class="empty"><b>השיעור לא נמצא</b>${S.priv ? '' : 'ייתכן שהוא זמין רק בכניסה אישית.'}</div>`; return; }
+ const host = f.host ? S.files.find(x => x.id === f.host) : null;
+ const g = host || f;
+ let h = crumbs([{ t:'רבנים', go:{v:'ravs'} }, { t:g.rav, go:{v:'rav',r:g.rav} }, { t:dn(g.path[g.path.length-1] || '') , go:{v:'folder',r:g.rav,p:g.path} }]);
+ h += `<h2 class="sec">${esc(g.name)}</h2><div class="list">${rowHTML(g)}</div>`;
+ $('#view').innerHTML = h;
+}
+
 /* ---------- אירועים ---------- */
 document.addEventListener('click', e => {
  const g = e.target.closest('[data-go]'); if (g){ e.preventDefault(); go(JSON.parse(g.dataset.go)); return; }
  const p = e.target.closest('[data-play]'); if (p){ const f = S.files.find(x => x.id === p.dataset.play); if (f) openFile(f); return; }
+ const dl = e.target.closest('[data-dl]'); if (dl){ const f = S.files.find(x => x.id === dl.dataset.dl); if (f) downloadFile(f); return; }
+ const sh = e.target.closest('[data-share]'); if (sh){ const f = S.files.find(x => x.id === sh.dataset.share); if (f) share(f.name, linkFor({ v:'file', id:f.id }), `${f.name} – ${f.rav}`); return; }
+ const sv = e.target.closest('[data-sharev]'); if (sv){ const o = JSON.parse(sv.dataset.sharev); share(o.title, linkFor(o.view), o.title + ' – במאגר השיעורים'); return; }
  const fv = e.target.closest('[data-fav]'); if (fv){ const id = fv.dataset.fav; FAV.has(id) ? FAV.delete(id) : FAV.add(id); LS.set('fav', [...FAV]); fv.setAttribute('aria-pressed', FAV.has(id)); fv.innerHTML = FAV.has(id) ? HEART : HEART0; return; }
  if (e.target.id === 'more'){ LIMIT += 60; const y = scrollY; render(); scrollTo(0, y); }
 });
@@ -675,6 +758,21 @@ $('#q').addEventListener('input', () => {
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') $('#q').blur(); });
 $('#clr').onclick = () => { $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:'home' }); $('#q').focus(); };
 $('#home').onclick = e => { e.preventDefault(); $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:'home' }); };
+
+$('#shareApp').onclick = () => share('מאגר שיעורים', SITE, 'מאגר שיעורים – אלפי שיעורים של רבנים רבים, עם חיפוש לפי רב, ספר ונושא');
+/* ---------- שליחת הודעה ---------- */
+const mdlg = $('#msgDlg');
+$('#msgBtn').onclick = () => mdlg.showModal();
+$('#msgCancel').onclick = () => mdlg.close();
+$('#msgSend').onclick = async () => {
+ const text = $('#msgText').value.trim(); if (!text) { $('#msgText').focus(); return; }
+ const btn = $('#msgSend'); btn.disabled = true; btn.textContent = 'שולח…';
+ try {
+  const r = await fetch(API, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action:'message', name:$('#msgName').value, contact:$('#msgContact').value, text, page: location.href }) }).then(r => r.json());
+  if (r.ok){ mdlg.close(); $('#msgText').value = ''; toast('ההודעה נשלחה, תודה!'); } else toast(r.error || 'השליחה נכשלה');
+ } catch(e){ toast('השליחה נכשלה, נסה שוב'); }
+ btn.disabled = false; btn.textContent = 'שליחה';
+};
 
 /* ---------- כניסה אישית ---------- */
 const dlg = $('#keyDlg');

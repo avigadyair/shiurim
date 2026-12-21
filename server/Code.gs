@@ -6,7 +6,9 @@
 
 const SHEET_ID = '1aUXnNVOO0Jt5Tb5mOxUBzs2Ik2VmedQQ1L6SYqYKlT8'; // הגיליון הפרטי עם רשימת המקורות
 const EXCL_SHEET = 'החרגות';
-const ALIAS_SHEET = 'שמות רבנים'; // שם כפי שמופיע בתיקייה -> שם מלא
+const ALIAS_SHEET = 'שמות רבנים'; // שם כפי שמופיע בתיקייה -> שם מלא / רק אצלי / הסתר
+const FOLDER_SHEET = 'שמות תיקיות'; // שם תיקייה בדרייב -> שם שיוצג באתר
+const MSG_SHEET = 'הודעות';
 const STEP_MS = 270 * 1000;          // זמן עבודה מקסימלי לכל הרצה
 const RECRAWL_HOURS = 6;             // סריקה מלאה מחדש כל 6 שעות
 const BATCH = 30;                    // בקשות במקביל
@@ -56,9 +58,21 @@ function sources_() {
   return out;
 }
 function aliases_() {
+  // { "שם בתיקייה": { to: "שם מלא", mode: "" | "רק אצלי" | "הסתר" } }
   const out = {};
   try {
     const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(ALIAS_SHEET);
+    sh.getDataRange().getValues().slice(1).forEach(function (r) {
+      const a = String(r[0]).trim(); if (!a) return;
+      out[a] = { to: String(r[1] || '').trim(), mode: String(r[2] || '').trim() };
+    });
+  } catch (e) {}
+  return out;
+}
+function folderNames_() {
+  const out = {};
+  try {
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(FOLDER_SHEET);
     sh.getDataRange().getValues().slice(1).forEach(function (r) { const a = String(r[0]).trim(), b = String(r[1]).trim(); if (a && b) out[a] = b; });
   } catch (e) {}
   return out;
@@ -80,7 +94,7 @@ function crawlStep() {
 
 function startCrawl_() {
   const src = sources_();
-  const st = { started: new Date().toISOString(), series: [], folders: [], files: [], queue: [], seen: {}, errors: [], excl: exclusions_(), alias: aliases_() };
+  const st = { started: new Date().toISOString(), series: [], folders: [], files: [], queue: [], seen: {}, errors: [], excl: exclusions_(), alias: aliases_(), fnames: folderNames_() };
   src.forEach(function (s) {
     const si = st.series.push({ rav: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id }) - 1;
     if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
@@ -172,14 +186,14 @@ function handle_(st, q, r) {
           const base = st.series[q.si];
           const name = cleanRav_(f.name, m);
           const si = st.series.push({ rav: name, title: '', topic: base.topic, priv: base.priv, row: base.row, id: f.id, via: base.rav }) - 1;
-          const fi = st.folders.push([-1, f.name.trim(), si]) - 1;
+          const fi = st.folders.push([-1, (st.fnames && st.fnames[f.name.trim()]) || f.name.trim(), si]) - 1;
           st.queue.push({ id: f.id, rk: f.resourceKey || '', si: si, fi: fi, depth: q.depth + 1, multi: 0 });
         } else if (q.depth < 2) {
           st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: q.fi, depth: q.depth + 1, multi: 1 });
         }
         return;
       }
-      const fi = st.folders.push([q.fi, f.name.trim(), q.si]) - 1;
+      const fi = st.folders.push([q.fi, (st.fnames && st.fnames[f.name.trim()]) || f.name.trim(), q.si]) - 1;
       st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: fi, depth: q.depth + 1, multi: 0 });
     } else if (!q.multi) {
       addFile_(st, q, f);
@@ -210,7 +224,7 @@ function canonRavs_(st) {
   const known = {}, byLast = {}, pref = {};
   st.series.forEach(function (x) {
     x.rav = clean(x.rav);
-    if (st.alias && st.alias[x.rav]) x.rav = st.alias[x.rav];
+    if (st.alias && st.alias[x.rav] && st.alias[x.rav].to) x.rav = st.alias[x.rav].to;
     if (x.via) return;
     known[x.rav] = 1;
     const w = x.rav.replace(/["״']/g, '').split(' '); const last = w[w.length - 1];
@@ -236,12 +250,18 @@ function canonRavs_(st) {
   };
   st.series.forEach(function (x) { if (x.via) x.rav = resolve(x.rav, x.priv); });
   const al = st.alias || {};
-  st.series.forEach(function (x) { if (al[x.rav]) x.rav = al[x.rav]; });
+  st.series.forEach(function (x) {
+    let a = al[x.rav];
+    if (a && a.to) { x.rav = a.to; a = al[x.rav] || a; }
+    if (!a) return;
+    if (a.mode === 'רק אצלי') x.priv = 1;
+    if (a.mode === 'הסתר') x.hide = 1;
+  });
 }
 
 function build_(st, priv) {
   if (!st.canon) { canonRavs_(st); st.canon = 1; }
-  const keepSeries = st.series.map(function (s) { return s.priv === priv; });
+  const keepSeries = st.series.map(function (s) { return !s.hide && (s.priv ? 1 : 0) === priv; });
   const used = {};
   st.files.forEach(function (f) { if (keepSeries[st.folders[f[2]][2]]) { let i = f[2]; while (i !== -1 && !used[i]) { used[i] = 1; i = st.folders[i][0]; } } });
   const fmap = {}, folders = [], smap = {}, series = [];
@@ -281,6 +301,35 @@ function checkKey_(key) {
 
 function raw_(s) { return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON); }
 function json_(o) { return raw_(JSON.stringify(o)); }
+
+/* ---------- הודעות מהגולשים ---------- */
+// גוף הבקשה: text/plain עם JSON { action:'message', name, contact, text, page }
+function doPost(e) {
+  try {
+    const req = JSON.parse(e.postData.contents);
+    if (req.action !== 'message') return json_({ ok: false, error: 'unknown action' });
+    const cache = CacheService.getScriptCache();
+    const n = Number(cache.get('msg-count') || 0);
+    if (n > 30) return json_({ ok: false, error: 'נשלחו יותר מדי הודעות, נסו שוב מאוחר יותר' });
+    cache.put('msg-count', String(n + 1), 3600);
+    const clip = function (v, k) { return String(v || '').slice(0, k).trim(); };
+    const name = clip(req.name, 80), contact = clip(req.contact, 120), text = clip(req.text, 3000), page = clip(req.page, 300);
+    if (!text) return json_({ ok: false, error: 'ההודעה ריקה' });
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    const sh = ss.getSheetByName(MSG_SHEET) || ss.insertSheet(MSG_SHEET).setRightToLeft(true);
+    if (sh.getLastRow() === 0) sh.appendRow(['תאריך', 'שם', 'דרך לחזור', 'הודעה', 'מאיזה עמוד']);
+    sh.appendRow([new Date(), name, contact, text, page]);
+    MailApp.sendEmail({
+      to: Session.getEffectiveUser().getEmail(),
+      subject: 'הודעה חדשה מאתר מאגר שיעורים' + (name ? ' – ' + name : ''),
+      body: 'שם: ' + (name || '-') + '\nדרך לחזור: ' + (contact || '-') + '\n\n' + text + '\n\n(נשלח מעמוד: ' + (page || '-') + ')',
+      name: 'מאגר שיעורים'
+    });
+    return json_({ ok: true });
+  } catch (err) {
+    return json_({ ok: false, error: 'השליחה נכשלה' });
+  }
+}
 
 /* ---------- הגדרה ---------- */
 /** להריץ פעם אחת: יוצר את הגיליון, מגדיר טריגר כל 10 דקות ומתחיל סריקה */

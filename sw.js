@@ -1,5 +1,5 @@
 // שומר את מעטפת האתר לעבודה גם בלי רשת; הנתונים נשמרים בנפרד ע"י הדף
-const V = 'shell-v2';
+const V = 'shell-v3';
 const SHELL = ['./', 'index.html', 'books.js', 'logo.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('shell-') && k !== V).map(k => caches.delete(k))))); self.clients.claim(); });
