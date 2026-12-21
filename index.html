@@ -308,21 +308,22 @@ const BOOK_INDEX = []; // [{name, path:[...], topic, keys:[norm strings], strict
  BOOK_TREE.forEach(n => walk(n, [], n.topic));
 })();
 const CTX = ['פרשת','פרשה','מסכת','מס','ספר','מגילת','הלכות','פרק'];
-function detectBooks(segs){ // segs: מערך מקטעי נתיב מנורמלים (כולל שם הקובץ)
+const reEsc = k => k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+BOOK_INDEX.forEach(b => { b.ks = b.keys.map(k => ({ k, short: k.replace(/ /g,'').length <= 3, re: new RegExp('(^| )[ובהלמשכ]{0,2}' + reEsc(k) + '( |$)') })); });
+function detectBooks(segs){ // segs: מקטעי נתיב מנורמלים (כולל שם הקובץ)
  const out = [];
+ if (!segs.length) return out;
  const hay = ' ' + segs.join(' | ') + ' ';
  for (const b of BOOK_INDEX){
-  for (const k of b.keys){
-   const short = k.replace(/ /g,'').length <= 3;
-   let hit;
-   if (short){
-    hit = segs.some(s => s.trim() === k) || CTX.some(c => hay.includes(' '+c+' '+k+' ')) ;
-   } else hit = hasWord(hay, k) && new RegExp('(^|[ ])[ובהלמשכ]{0,2}'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( |$)').test(hay);
+  for (const x of b.ks){
+   if (!hay.includes(x.k)) continue; // סינון מהיר
+   const hit = x.short ? (segs.some(s => s.trim() === x.k) || CTX.some(c => hay.includes(' '+c+' '+x.k+' '))) : x.re.test(hay);
    if (hit){ out.push(b); break; }
   }
  }
  return out;
 }
+const uniq = a => [...new Set(a)];
 
 /* ---------- טעינת הנתונים ---------- */
 async function getJSON(url, cacheKey){
@@ -347,9 +348,12 @@ function ingest(idx, priv){
   if (known.has(r[0])) continue;
   const fo = folders[r[2]]; const se = S.series[fo.s];
   const nname = norm(r[1]);
-  const books = detectBooks(fo.npath.slice(se.title ? 0 : 1).concat(nname));
+  // זיהוי ספרים: פעם אחת לכל תיקייה, ולכל קובץ רק לפי השם שלו
+  if (!fo.books){ fo.books = detectBooks(fo.npath.slice(se.title ? 0 : 1)); fo.own = detectBooks(fo.npath.slice(1)); }
+  const fb = detectBooks([nname]);
+  const books = fb.length ? uniq(fo.books.concat(fb)) : fo.books;
   // נושא: לפי הספר שמזוהה בשם השיעור או בתיקייה, ואם אין – לפי הנושא שבגיליון
-  const own = detectBooks([nname].concat(fo.npath.slice(1)));
+  const own = fb.length ? fb.concat(fo.own) : fo.own;
   let topic = (own[0] && own[0].topic) || se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
   const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf };
   f.hay = norm([f.rav, f.via, f.path.join(' '), f.name, f.topic].join(' '));
