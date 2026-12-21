@@ -52,7 +52,8 @@ function sources_() {
       row: i + 2, rav: String(r[0]).trim(), series: String(r[1]).trim(), topic: String(r[2]).trim(),
       id: m[1], rk: rk, isFile: /file\/d\//.test(url),
       priv: /^(כן|v|✓|true|פנימי)$/i.test(String(r[4]).trim()),
-      multi: String(r[6]).trim() === 'כמה רבנים'
+      multi: String(r[6]).trim() === 'כמה רבנים',
+      conf: /כנס/.test(String(r[6]))
     });
   });
   return out;
@@ -96,10 +97,10 @@ function startCrawl_() {
   const src = sources_();
   const st = { started: new Date().toISOString(), series: [], folders: [], files: [], queue: [], seen: {}, errors: [], excl: exclusions_(), alias: aliases_(), fnames: folderNames_() };
   src.forEach(function (s) {
-    const si = st.series.push({ rav: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id }) - 1;
+    const si = st.series.push({ rav: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, conf: s.conf ? 1 : 0 }) - 1;
     if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
     const fi = st.folders.push([-1, s.series || s.rav, si]) - 1;
-    st.queue.push({ id: s.id, rk: s.rk, si: si, fi: fi, depth: 0, multi: s.multi ? 1 : 0 });
+    st.queue.push({ id: s.id, rk: s.rk, si: si, fi: fi, depth: 0, multi: s.multi ? 1 : 0, conf: s.conf ? 1 : 0 });
   });
   return st;
 }
@@ -143,14 +144,15 @@ function request_(q, token) {
   return { url: url, headers: h, muteHttpExceptions: true };
 }
 
-function excluded_(st, name) {
+function excluded_(st, name, q) {
+  if (q && q.conf) return false; // מקור של כנסים: לא מסננים לפי המילים
   return st.excl.some(function (w) { return w && name.indexOf(w) !== -1; });
 }
 
 function addFile_(st, q, f) {
   if (st.seen[f.id]) return;
   if (!KEEP.test(f.mimeType)) return;
-  if (excluded_(st, f.name)) return;
+  if (excluded_(st, f.name, q)) return;
   st.seen[f.id] = 1;
   const type = /^audio/.test(f.mimeType) ? 'a' : /^video/.test(f.mimeType) ? 'v' : f.mimeType === 'application/pdf' ? 'p' : 'd';
   const dur = f.videoMediaMetadata && f.videoMediaMetadata.durationMillis ? Math.round(f.videoMediaMetadata.durationMillis / 1000) : 0;
@@ -176,7 +178,7 @@ function handle_(st, q, r) {
       f = { id: f.shortcutDetails.targetId, name: f.name, mimeType: f.shortcutDetails.targetMimeType, resourceKey: f.shortcutDetails.targetResourceKey };
     }
     if (f.mimeType === 'application/vnd.google-apps.folder') {
-      if (excluded_(st, f.name) || st.seen['d' + f.id]) return;
+      if (excluded_(st, f.name, q) || st.seen['d' + f.id]) return;
       st.seen['d' + f.id] = 1;
       if (q.depth > 12) return;
       if (q.multi) {
@@ -194,7 +196,7 @@ function handle_(st, q, r) {
         return;
       }
       const fi = st.folders.push([q.fi, (st.fnames && st.fnames[f.name.trim()]) || f.name.trim(), q.si]) - 1;
-      st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: fi, depth: q.depth + 1, multi: 0 });
+      st.queue.push({ id: f.id, rk: f.resourceKey || '', si: q.si, fi: fi, depth: q.depth + 1, multi: 0, conf: q.conf || 0 });
     } else if (!q.multi) {
       addFile_(st, q, f);
     }
@@ -268,11 +270,18 @@ function build_(st, priv) {
   st.folders.forEach(function (d, i) {
     if (!used[i]) return;
     const s = d[2];
-    if (smap[s] === undefined) { smap[s] = series.length; const x = st.series[s]; series.push([x.rav, x.title, x.topic, x.via || '']); }
+    if (smap[s] === undefined) { smap[s] = series.length; const x = st.series[s]; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0]); }
     fmap[i] = folders.length;
     folders.push([d[0] === -1 ? -1 : fmap[d[0]], d[1], smap[s]]);
   });
-  const files = st.files.filter(function (f) { return used[f[2]]; }).map(function (f) { const c = f.slice(); c[2] = fmap[f[2]]; return c; });
+  // כפילויות: אותו שיעור (שם + גודל) אצל אותו רב נשאר פעם אחת בלבד
+  const dup = {};
+  const files = st.files.filter(function (f) {
+    if (!used[f[2]]) return false;
+    const k = st.series[st.folders[f[2]][2]].rav + '|' + f[1].replace(/[\s"'״׳_\-.]+/g, '') + '|' + (f[3] === 'a' || f[3] === 'v' ? Math.round(f[4] / 50) : f[4]);
+    if (dup[k]) return false;
+    dup[k] = 1; return true;
+  }).map(function (f) { const c = f.slice(); c[2] = fmap[f[2]]; return c; });
   return { v: 1, updated: new Date().toISOString(), series: series, folders: folders, files: files };
 }
 
