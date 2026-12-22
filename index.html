@@ -620,7 +620,7 @@ function renderFolder(v){
  renderList(subs.size ? direct : files, null, subs.size && !direct.length ? ' ' : '', false, h);
 }
 function dn(s, rav){
- let t = String(s).replace(/^\s*\d{1,4}\s*[.\-)]\s*/, '').replace(/^\d{1,3}(?=[^\d\s.:\-'"״׳])/, '').trim();
+ let t = String(s).replace(/^\s*\d{1,4}\s*[.\-)*](?!\s*\d)\s*/, '').replace(/^\s*\d{1,3}\s*(?=['"״׳]?[\u05D0-\u05EA])/, '').trim();
  if (rav){ const last = rav.replace(/^(הרב|רבי|חכם) /,'').split(' ').pop(); t = t.replace(new RegExp('\\s*[-–|,]\\s*(ה?רב\\s+)?([^-–|,]*\\s)?' + last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '\\s*$'), '').trim(); }
  return t || String(s);
 }
@@ -661,7 +661,7 @@ function rowHTML(f){
  const pos = POS[f.id], dur = f.dur || (pos && pos.d);
  const est = !dur && f.type === 'a' && f.kb ? Math.round(minutesOf(f)) : 0;
  const kind = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך', y:'יוטיוב' }[f.type];
- const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : est ? ` · כ-${est} דק׳` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
+ const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.map(x => dn(x, f.rav)).join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : est ? ` · כ-${est} דק׳` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
  const prog = pos && pos.d ? `<div class="prog"><i style="width:${Math.min(100, pos.t/pos.d*100)}%"></i></div>` : '';
  const att = f.att && f.att.length ? `<div class="att">${f.att.map(a => `<button data-play="${esc(a.id)}">📄 ${esc(a.type === 'p' ? 'דף מקורות' : 'מסמך')}${f.att.length > 1 ? ': ' + esc(a.name) : ''}</button>`).join('')}</div>` : '';
  return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts">${f.type === 'y' ? '' : `<button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדה" title="הורדה">${DL}</button>`}<button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
@@ -845,7 +845,7 @@ function openFile(f){
  audio.playbackRate = Number(LS.get('rate', 1));
  audio.play().catch(() => {});
  $('#player').classList.add('on');
- $('#pTitle').textContent = f.name; $('#pSub').textContent = f.rav + (f.path.length ? ' · ' + f.path.join(' › ') : '');
+ $('#pTitle').textContent = f.name; $('#pSub').textContent = f.rav + (f.path.length ? ' · ' + f.path.map(x => dn(x, f.rav)).join(' › ') : '');
  RECENT = [f.id].concat(RECENT.filter(x => x !== f.id)).slice(0, 60); LS.set('recent', RECENT);
  if ('mediaSession' in navigator){
   navigator.mediaSession.metadata = new MediaMetadata({ title: f.name, artist: f.rav, album: f.path[0] || 'מאגר שיעורים', artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
