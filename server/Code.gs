@@ -339,7 +339,7 @@ function canonRavs_(st) {
     let a = al[x.rav];
     if (a && a.to) { x.rav = a.to; a = al[x.rav] || a; }
     if (!a) return;
-    if (a.mode === 'רק אצלי') x.priv = 1;
+    if (a.mode === 'רק אצלי' && x.via) x.priv = 1; // רק שם שמופיע בתוך תיקיות של אחרים
     if (a.mode === 'הסתר') x.hide = 1;
   });
 }
