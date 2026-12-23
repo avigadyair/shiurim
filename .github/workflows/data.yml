@@ -3,7 +3,7 @@ name: עדכון רשימת השיעורים
 # מעתיק את הרשימה הציבורית מהשרת (Apps Script) לקובץ סטטי באתר, כדי שהאתר ייטען מהר
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17,47 * * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -22,12 +22,15 @@ jobs:
         run: |
           curl -sSL --retry 3 --max-time 120 'https://script.google.com/macros/s/AKfycbzVCXP0McT_UuB5uy8xDn3Jn3QvdxaB3tcbcKYtywS_42zbhTbRPwSy-RAOWN-Cwr6g/exec?action=index' -o /tmp/index.json
           python3 -c "import json;d=json.load(open('/tmp/index.json'));assert len(d['files'])>1000, len(d['files']);json.dump(d,open('data/index.json','w'),ensure_ascii=False,separators=(',',':'))"
+      - name: Version file
+        run: |
+          python3 -c "import json;d=json.load(open('data/index.json'));json.dump({'updated':d.get('updated')},open('data/version.json','w'))"
       - name: Audio wanted list
         run: |
           python3 scripts/audio_wanted.py
       - name: Commit if changed
         run: |
-          git add data/index.json data/audio-wanted.json
+          git add data/index.json data/audio-wanted.json data/version.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git -c user.name=data-bot -c user.email=data-bot@users.noreply.github.com commit -m "עדכון רשימת השיעורים"
           git push

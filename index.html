@@ -345,9 +345,11 @@ function detectBooks(segs){ // segs: מקטעי נתיב מנורמלים (כו�
 const uniq = a => [...new Set(a)];
 
 /* ---------- טעינת הנתונים ---------- */
-async function getJSON(url, cacheKey){
+async function getJSON(url, cacheKey, skipIf){
  let cached = null;
  try { const c = await caches.open('shiurim-data'); const r = await c.match(cacheKey); if (r) cached = await r.json(); } catch(e){}
+ // אם העותק השמור כבר מעודכן – לא מורידים שוב (חוסך המון תעבורה כשהרבה נכנסים)
+ if (cached && skipIf && cached.updated && cached.updated === skipIf) return { cached, fresh: Promise.resolve(null) };
  const fresh = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => url.startsWith('data/') ? fetch(API + '?action=index').then(r => r.json()) : Promise.reject()).then(async j => {
   if (j && j.files){ try { const c = await caches.open('shiurim-data'); await c.put(cacheKey, new Response(JSON.stringify(j))); } catch(e){} }
   return j;
@@ -503,14 +505,17 @@ let RAV_KEYS = [];
 let SRC_KEYS = [];
 
 async function load(){
- const pub = await getJSON('data/index.json?v=' + Math.floor(Date.now() / 600000), 'pub').catch(() => getJSON(API + '?action=index', 'pub'));
+ let ver = null;
+ try { ver = (await (await fetch('data/version.json?t=' + Date.now(), { cache:'no-store' })).json()).updated; } catch(e){}
+ const pub = await getJSON('data/index.json?v=' + encodeURIComponent(ver || Math.floor(Date.now() / 600000)), 'pub', ver).catch(() => getJSON(API + '?action=index', 'pub'));
  if (pub.cached){ ingest(pub.cached, false); afterLoad(true); }
  try {
   const j = await pub.fresh;
   if (j && j.files){ S.files = S.files.filter(f => f.priv); S.ytHidden = (S.ytHidden || []).filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(j, false); S.updated = j.updated; afterLoad(); }
   // העותק המהיר מתעדכן כל כמה שעות; אם הוא ישן – משלימים ברקע ישירות מהשרת
-  if (j && j.updated && Date.now() - Date.parse(j.updated) > 2 * 3600e3){
-   fetch(API + '?action=index').then(r => r.json()).then(k => { if (k && k.files && (!k.updated || Date.parse(k.updated) > Date.parse(j.updated))){ S.files = S.files.filter(f => f.priv); S.ytHidden = (S.ytHidden || []).filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(k, false); S.updated = k.updated; afterLoad(); } }).catch(() => {});
+  const upd = (j && j.updated) || (pub.cached && pub.cached.updated);
+  if (upd && Date.now() - Date.parse(upd) > 8 * 3600e3 && Math.random() < 0.2){
+   fetch(API + '?action=index').then(r => r.json()).then(k => { if (k && k.files && (!k.updated || Date.parse(k.updated) > Date.parse(upd))){ S.files = S.files.filter(f => f.priv); S.ytHidden = (S.ytHidden || []).filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(k, false); S.updated = k.updated; afterLoad(); } }).catch(() => {});
   }
  } catch(e){ if (!pub.cached){ $('#stat').textContent = 'לא הצלחתי לטעון את הרשימה. בדוק חיבור לאינטרנט ונסה שוב.'; } }
  loadPrivate();
