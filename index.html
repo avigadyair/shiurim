@@ -356,7 +356,9 @@ async function getJSON(url, cacheKey){
 }
 
 // עד שהשרת יסרוק מחדש (פעם ביום): שמות מתוקנים, ומקורות שהועברו ל"רק אצלי" לא מוצגים לציבור
-const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'", 'הרב דוד ג':"הרב דוד ג'יאמי", 'הרב חנן אידלשטיין':'הרב חנן אדלשטיין' };
+const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'", 'הרב דוד ג':"הרב דוד ג'יאמי", 'הרב חנן אידלשטיין':'הרב חנן אדלשטיין', 'הרב גופין':'הרב זלמן גופין' };
+// מקורות שאינם רב אחד – לא מוצגים כרב (השיעורים בכנסים נשארים תחת הכנס)
+const HIDE_RAV = new Set(['רבני ישיבת רועה ישראל', 'הרב הראשי לישראל', 'הרב הראשי לישראל הרב דוד לאו']);
 // קבצים שאינם שיעור: הודעות קוליות, קבצים ריקים, "חסר"
 const JUNK = r => /הודעה קולית|[-–]\s*חסר\s*$|^ניגון אב הרחמים|^ניגונים בבית הרב דב/.test(r[1]) || (r[3] === 'a' && r[4] > 0 && r[4] < 20) || (r[3] === 'y' && !/[\u05D0-\u05EA]/.test(r[1]));
 // שיעורים שנאמרו לבנות/לנשים (אולפנות, מדרשות, שו"ת בנות) – לא מוצגים
@@ -383,7 +385,7 @@ function ingest(idx, priv){
  for (let r of idx.files){
   if (known.has(r[0])) continue;
   const fo = folders[r[2]]; const se = S.series[fo.s];
-  if (se.skip) continue;
+  if (se.skip || HIDE_RAV.has(se.rav)) continue;
   if (JUNK(r) || FOR_WOMEN(se, fo, r[1])) continue;
   const raw = r[1]; r = r.slice(); r[1] = prettyName(raw, fo, se);
   const seq = r[1] === null; if (seq) r[1] = dn(fo.path[fo.path.length-1] || se.title || '', se.rav) || se.title || 'שיעור';
@@ -437,7 +439,7 @@ function attachSheets(){
  }
 }
 // בכנסים: מזהים את הרב לפי שם השיעור ("הרב X - נושא"), כדי שהשיעור יופיע גם אצלו
-const CONF_RAV = /(?:^|[\s\-_.(])(?:ה?רב|הרבנית|רבי|הגאון)\s+([^\-–_(),.\d|]{2,40}?)\s*(?=[\-–_(,|]|$)/;
+const CONF_RAV = /(?:^|[\s\-_.(\d])(?:ה?רב|הרבנית|רבי|הגאון)\s+([^\-–_(),.\d|]{2,40}?)\s*(?=[\-–_(,|]|$)/;
 function confRavs(){
  const known = new Map();
  for (const f of S.files) if (!f.conf) known.set(f.rav, 1);
@@ -450,7 +452,7 @@ function confRavs(){
   const name = 'הרב ' + m[1].trim();
   const last = name.replace(/["'״׳]/g,'').split(' ').pop();
   f.also = known.has(name) ? name : (byLast.get(last) && name.split(' ').length <= 3 ? byLast.get(last) : name);
-  f.also = RENAME[f.also] || f.also;
+  f.also = RENAME[f.also] || f.also; if (HIDE_RAV.has(f.also)) f.also = '';
  }
 }
 function rebuildMaps(){
