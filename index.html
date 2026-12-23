@@ -318,8 +318,10 @@ const BOOK_INDEX = []; // [{name, path:[...], topic, keys:[norm strings], strict
   node.id = p.join(' › ');
   if (node.c) node.c.forEach(ch => walk(ch, p, t));
   else {
-   const keys = [node.n].concat(node.a||[]).map(k => norm(k).trim()).filter(Boolean);
-   BOOK_INDEX.push({ node, name: node.n, path: p, topic: t, keys });
+   const raw = [node.n].concat(node.a||[]); const orig = {};
+   raw.forEach(k => { const n = norm(k).trim(); if (n && !orig[n]) orig[n] = k; });
+   const keys = Object.keys(orig);
+   BOOK_INDEX.push({ node, name: node.n, path: p, topic: t, keys, orig });
   }
  };
  BOOK_TREE.forEach(n => walk(n, [], n.topic));
@@ -571,6 +573,7 @@ function go(v, push=true){
  if (push) history.pushState(v, '', '#' + encodeURIComponent(JSON.stringify(v)));
  render(); window.scrollTo({ top: 0 });
 }
+window.addEventListener('hashchange', () => { try { const h = decodeURIComponent(location.hash.slice(1)); const v = h ? JSON.parse(h) : { v:'home' }; if (JSON.stringify(v) === JSON.stringify(VIEW)) return; VIEW = v; if (v.v === 'search') $('#q').value = v.q || ''; render(); window.scrollTo({ top: 0 }); } catch(e){} });
 window.addEventListener('popstate', e => { VIEW = e.state || { v:'home' }; if (VIEW.v === 'search') { $('#q').value = VIEW.q || ''; } render(); });
 
 function render(){
@@ -644,7 +647,7 @@ function renderFolder(v){
  renderList(subs.size ? direct : files, null, subs.size && !direct.length ? ' ' : '', false, h);
 }
 function dn(s, rav){
- let t = String(s).replace(/^\s*\d{1,4}\s*[.\-)*](?!\s*\d)\s*/, '').replace(/^\s*\d{1,3}\s*(?=['"״׳]?[\u05D0-\u05EA])/, '').trim();
+ let t = String(s).replace(/\s*\(יוטיוב(?:,\s*([^)]+))?\)\s*$/, (m, w) => ' · יוטיוב' + (w ? ' ' + w : '')).replace(/^\s*\d{1,4}\s*[.\-)*](?!\s*\d)\s*/, '').replace(/^\s*\d{1,3}\s*(?=['"״׳]?[\u05D0-\u05EA])/, '').trim();
  if (rav){ const last = rav.replace(/^(הרב|רבי|חכם) /,'').split(' ').pop(); t = t.replace(new RegExp('\\s*[-–|,]\\s*(ה?רב\\s+)?([^-–|,]*\\s)?' + last.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + '\\s*$'), '').trim(); }
  return t || String(s);
 }
@@ -784,7 +787,7 @@ function renderSearch(v){
  const und = $('#und');
  const chips = [];
  P.ravs.forEach(r => chips.push(['rav','רב',r]));
- P.books.forEach(b => { const l = P.labels && P.labels.get(b); const isAlias = l && l !== norm(b.name).trim() && l !== b.name; chips.push(['book', isAlias ? b.name : 'ספר', isAlias ? l : b.name]); });
+ P.books.forEach(b => { const l = P.labels && P.labels.get(b); const isAlias = l && l !== norm(b.name).trim() && l !== b.name; chips.push(['book', isAlias ? b.name : 'ספר', isAlias ? ((b.orig && b.orig[l]) || l) : b.name]); });
  P.topics.forEach(t => chips.push(['topic','נושא',t]));
  P.types.forEach(t => chips.push(['type','סוג',{a:'שמע',v:'וידאו',p:'PDF'}[t]]));
  if (chips.length) und.innerHTML = `<span class="note">הבנתי שאתה מחפש:</span>` + chips.map(c => `<span class="chip ${c[0]}"><i>${c[1]}</i><b>${esc(c[2])}</b></span>`).join('') + (P.words.length ? `<span class="chip free"><i>מילים</i><b>${esc(P.words.join(' '))}</b></span>` : '');
