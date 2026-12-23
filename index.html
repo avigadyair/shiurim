@@ -523,8 +523,20 @@ function applyYT(){
  else { S.ytHidden.push(...S.files.filter(f => f.type === 'y')); S.files = S.files.filter(f => f.type !== 'y'); }
  const b = $('#ytBtn'); if (b){ b.setAttribute('aria-pressed', String(showYT())); b.textContent = 'שיעורים מיוטיוב: ' + (showYT() ? 'מוצגים' : 'מוסתרים'); b.style.display = (S.files.concat(S.ytHidden).some(f => f.type === 'y')) ? '' : 'none'; }
 }
+let AUDIO = null;
+function loadAudio(){
+ if (AUDIO) return;
+ AUDIO = new Set();
+ fetch('https://pub-f7c8dd217e5545578949093e94c46a17.r2.dev/audio.json', { cache:'no-cache' }).then(r => r.ok ? r.json() : []).then(ids => {
+  AUDIO = new Set(ids || []); let n = 0;
+  for (const f of S.files) if (f.type === 'y' && AUDIO.has(f.id) && !f.aud){ f.aud = 1; n++; }
+  if (n) render();
+ }).catch(() => {});
+}
 function afterLoad(fromCache){
  applyYT();
+ if (AUDIO && AUDIO.size) for (const f of S.files) if (f.type === 'y' && AUDIO.has(f.id)) f.aud = 1;
+ loadAudio();
  S.loaded = true;
  const nR = S.ravs.size, nF = S.files.filter(f => !f.host).length;
  $('#stat').textContent = nF ? `${nF.toLocaleString('he-IL')} שיעורים · ${nR} רבנים ומקורות` + (S.priv ? ' · כולל השיעורים האישיים' : '') : (fromCache ? '' : 'הרשימה עדיין נבנית – נסה שוב בעוד כמה דקות.');
@@ -721,7 +733,7 @@ function rowHTML(f){
  const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.map(x => dn(x, f.rav)).join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : est ? ` · כ-${est} דק׳` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
  const prog = pos && pos.d ? `<div class="prog"><i style="width:${Math.min(100, pos.t/pos.d*100)}%"></i></div>` : '';
  const att = f.att && f.att.length ? `<div class="att">${f.att.map(a => `<button data-play="${esc(a.id)}">📄 ${esc(a.type === 'p' ? 'דף מקורות' : 'מסמך')}${f.att.length > 1 ? ': ' + esc(a.name) : ''}</button>`).join('')}</div>` : '';
- return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${f.type==='a'?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : ICON[f.type]}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts">${f.type === 'y' ? '' : `<button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדה" title="הורדה">${DL}</button>`}<button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
+ return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${isAud(f)?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : (f.type === 'y' && f.aud ? PLAY_I : ICON[f.type])}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts">${f.type === 'y' && f.aud ? `<button class="act yt" data-yt="${esc(f.id)}" aria-label="צפייה ביוטיוב" title="צפייה ביוטיוב">${ICON.y}</button>` : ''}${f.type === 'y' && !f.aud ? '' : `<button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדת שמע" title="הורדה">${DL}</button>`}<button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
 }
 /* ---------- סינון: רב / נושא / ספר / סוג ---------- */
 const TYPE_NAMES = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך', y:'יוטיוב' };
@@ -891,14 +903,17 @@ const audio = $('#audio');
 const PLAY_I = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 // מפתח ה-API של גוגל (מוגבל לאתרי avigadyair.github.io) – משמיע קבצים ששותפו לכל מי שיש לו קישור
 const KEY = 'AIzaSyBociU9iYwEuHmN_sekafxJUyejwU106nA';
+const R2 = 'https://pub-f7c8dd217e5545578949093e94c46a17.r2.dev/';
+const isAud = f => f && (f.type === 'a' || (f.type === 'y' && f.aud));
 function srcFor(f){
+ if (f.type === 'y') return R2 + 'a/' + encodeURIComponent(f.id) + '.mp3';
  if (f.rk) return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + '&resourcekey=' + encodeURIComponent(f.rk);
  return 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?alt=media&key=' + KEY;
 }
 function driveView(f, preview){
  if (f.type === 'y') return preview ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(f.id) + '?autoplay=1&rel=0&modestbranding=1' : 'https://www.youtube.com/watch?v=' + encodeURIComponent(f.id); return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + (preview ? '/preview' : '/view') + (f.rk ? '?resourcekey=' + encodeURIComponent(f.rk) : ''); }
 function openFile(f){
- if (f.type !== 'a') return openViewer(f);
+ if (!isAud(f)) return openViewer(f);
  if (PL.file && PL.file.id === f.id){ audio.paused ? audio.play() : audio.pause(); return; }
  PL.file = f; PL.tried = false;
  audio.src = srcFor(f);
@@ -917,7 +932,7 @@ function openFile(f){
  }
  refreshRows();
 }
-function step(d){ if (!PL.file) return; const i = CUR_LIST.findIndex(f => f.id === PL.file.id); const n = CUR_LIST.slice(i+1 > 0 && d > 0 ? i+1 : 0).find(f => f.type === 'a'); if (d > 0 && n) openFile(n); }
+function step(d){ if (!PL.file) return; const i = CUR_LIST.findIndex(f => f.id === PL.file.id); const n = CUR_LIST.slice(i+1 > 0 && d > 0 ? i+1 : 0).find(f => isAud(f)); if (d > 0 && n) openFile(n); }
 audio.addEventListener('loadedmetadata', () => { if (PL.startAt){ audio.currentTime = PL.startAt; PL.startAt = 0; } $('#pDur').textContent = fmtT(audio.duration); });
 audio.addEventListener('error', () => {
  if (!PL.file) return;
@@ -935,7 +950,7 @@ audio.addEventListener('play', refreshRows); audio.addEventListener('pause', ref
 audio.addEventListener('ended', () => { if (PL.file){ POS[PL.file.id] = { t: 0, d: Math.floor(audio.duration) }; LS.set('pos', POS); } step(1); });
 function refreshRows(){
  $('#pPlay').innerHTML = audio.paused ? PLAY_I : PAUSE;
- document.querySelectorAll('.row').forEach(r => { const on = PL.file && r.dataset.id === PL.file.id; r.classList.toggle('now', !!on); const b = r.querySelector('.play'); const f = S.files.find(x => x.id === r.dataset.id); if (f && f.type === 'a') b.innerHTML = on && !audio.paused ? PAUSE : PLAY_I; });
+ document.querySelectorAll('.row').forEach(r => { const on = PL.file && r.dataset.id === PL.file.id; r.classList.toggle('now', !!on); const b = r.querySelector('.play'); const f = S.files.find(x => x.id === r.dataset.id); if (isAud(f)) b.innerHTML = on && !audio.paused ? PAUSE : PLAY_I; });
 }
 let seeking = false;
 $('#pSeek').addEventListener('input', () => { seeking = true; if (audio.duration) $('#pCur').textContent = fmtT($('#pSeek').value/1000*audio.duration); });
@@ -968,6 +983,7 @@ function shareBar(view, title){
  return `<div class="secbar"><button data-sharev='${esc(JSON.stringify({view, title}))}'>${SHARE} שיתוף ${view.v === 'rav' || (view.single && view.p.length === 1) ? 'הרב' : view.v === 'folder' ? 'הסדרה' : 'הרשימה'}</button></div>`;
 }
 function downloadFile(f){
+ if (f.type === 'y'){ if (!f.aud) return; const a = document.createElement('a'); a.href = srcFor(f); a.download = f.name + '.mp3'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); return; }
  const u = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + (f.rk ? '&resourcekey=' + encodeURIComponent(f.rk) : '');
  const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
 }
@@ -984,6 +1000,7 @@ function renderLesson(v){
 /* ---------- אירועים ---------- */
 document.addEventListener('click', e => {
  const g = e.target.closest('[data-go]'); if (g){ e.preventDefault(); go(JSON.parse(g.dataset.go)); return; }
+ const yb = e.target.closest('[data-yt]'); if (yb){ const f = S.files.find(x => x.id === yb.dataset.yt); if (f) openViewer(f); return; }
  const p = e.target.closest('[data-play]'); if (p){ const f = S.files.find(x => x.id === p.dataset.play); if (f) openFile(f); return; }
  if (e.target.closest('[data-msg]')){ $('#msgDlg').showModal(); return; }
  const sf = e.target.closest('[data-setf]'); if (sf){ const v = Object.assign({}, VIEW, JSON.parse(sf.dataset.setf)); if (v.fs === null) delete v.fs; if (JSON.parse(sf.dataset.setf).fr) delete v.fs; go(v); return; }
