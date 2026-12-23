@@ -385,7 +385,7 @@ function ingest(idx, priv){
  for (let r of idx.files){
   if (known.has(r[0])) continue;
   const fo = folders[r[2]]; const se = S.series[fo.s];
-  if (se.skip || HIDE_RAV.has(se.rav)) continue;
+  if (se.skip || HIDE_RAV.has(se.rav) || /^הרב הראשי/.test(se.rav)) continue;
   if (JUNK(r) || FOR_WOMEN(se, fo, r[1])) continue;
   const raw = r[1]; r = r.slice(); r[1] = prettyName(raw, fo, se);
   const seq = r[1] === null; if (seq) r[1] = dn(fo.path[fo.path.length-1] || se.title || '', se.rav) || se.title || 'שיעור';
@@ -452,7 +452,7 @@ function confRavs(){
   const name = 'הרב ' + m[1].trim();
   const last = name.replace(/["'״׳]/g,'').split(' ').pop();
   f.also = known.has(name) ? name : (byLast.get(last) && name.split(' ').length <= 3 ? byLast.get(last) : name);
-  f.also = RENAME[f.also] || f.also; if (HIDE_RAV.has(f.also)) f.also = '';
+  f.also = RENAME[f.also] || f.also; if (HIDE_RAV.has(f.also) || /^הרב הראשי/.test(f.also || '')) f.also = '';
  }
 }
 function rebuildMaps(){
