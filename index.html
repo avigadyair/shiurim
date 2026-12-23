@@ -476,6 +476,10 @@ async function load(){
  try {
   const j = await pub.fresh;
   if (j && j.files){ S.files = S.files.filter(f => f.priv); S.ytHidden = (S.ytHidden || []).filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(j, false); S.updated = j.updated; afterLoad(); }
+  // העותק המהיר מתעדכן כל כמה שעות; אם הוא ישן – משלימים ברקע ישירות מהשרת
+  if (j && j.updated && Date.now() - Date.parse(j.updated) > 2 * 3600e3){
+   fetch(API + '?action=index').then(r => r.json()).then(k => { if (k && k.files && (!k.updated || Date.parse(k.updated) > Date.parse(j.updated))){ S.files = S.files.filter(f => f.priv); S.ytHidden = (S.ytHidden || []).filter(f => f.priv); S.series = S.series.filter(s => s.priv); ingest(k, false); S.updated = k.updated; afterLoad(); } }).catch(() => {});
+  }
  } catch(e){ if (!pub.cached){ $('#stat').textContent = 'לא הצלחתי לטעון את הרשימה. בדוק חיבור לאינטרנט ונסה שוב.'; } }
  loadPrivate();
 }
