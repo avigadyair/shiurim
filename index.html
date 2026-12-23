@@ -358,7 +358,8 @@ async function getJSON(url, cacheKey){
 // עד שהשרת יסרוק מחדש (פעם ביום): שמות מתוקנים, ומקורות שהועברו ל"רק אצלי" לא מוצגים לציבור
 const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'", 'הרב דוד ג':"הרב דוד ג'יאמי", 'הרב חנן אידלשטיין':'הרב חנן אדלשטיין', 'הרב גופין':'הרב זלמן גופין', 'הרב אדנה':'הרב יוסף אדנה', 'הרב גוטליב':'הרב אברהם מרדכי גוטליב', 'הרב דמחובסקי':'הרב אפרים דמיחובסקי', 'הרב דמיחובסקי':'הרב אפרים דמיחובסקי' };
 // מקורות שאינם רב אחד – לא מוצגים כרב (השיעורים בכנסים נשארים תחת הכנס)
-const HIDE_RAV = new Set(['רבני ישיבת רועה ישראל', 'הרב הראשי לישראל', 'הרב הראשי לישראל הרב דוד לאו']);
+const MOVE_FROM_GOPIN = [['Harav Yitschak Ginzburg', 'הרב יצחק גינזבורג'], ['Harav Yechezkel Sofer', 'הרב יחזקאל סופר']];
+const HIDE_RAV = new Set(['רבני ישיבת רועה ישראל', 'הרב הראשי לישראל', 'הרב הראשי לישראל הרב דוד לאו', 'הרב גלבר']);
 // קבצים שאינם שיעור: הודעות קוליות, קבצים ריקים, "חסר"
 const JUNK = r => /הודעה קולית|[-–]\s*חסר\s*$|^ניגון אב הרחמים|^ניגונים בבית הרב דב/.test(r[1]) || (r[3] === 'a' && r[4] > 0 && r[4] < 20) || (r[3] === 'y' && !/[\u05D0-\u05EA]/.test(r[1]));
 // שיעורים שנאמרו לבנות/לנשים (אולפנות, מדרשות, שו"ת בנות) – לא מוצגים
@@ -400,6 +401,14 @@ function ingest(idx, priv){
   const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf, src:se.src };
   f.hay = norm([f.rav, f.via, f.src, f.path.join(' '), f.name, f.topic].join(' '));
   f.nname = nname; if (!/[\u05D0-\u05EA]/.test(raw)) { f.prettyRaw = raw; f.base = seq ? r[1] : r[1].replace(/ – שיעור \d+$/, ''); f.seq = seq; }
+  // שיעורים של רבנים אחרים שנמצאים בתוך תיקיית הרב זלמן גופין
+  const moved = f.rav === 'הרב זלמן גופין' && MOVE_FROM_GOPIN.find(m => f.path.includes(m[0]));
+  if (moved){
+   f.rav = moved[1];
+   f.path = f.path.slice(f.path.indexOf(moved[0]) + 1); if (!f.path.length) f.path = ['שיעורים'];
+   f.name = f.name.replace(moved[0] + ' – ', '').replace(moved[0], 'שיעור'); f.nname = norm(f.name);
+   f.hay = norm([f.rav, f.via, f.src, f.path.join(' '), f.name, f.topic].join(' '));
+  }
   f.fo = r[2] + ':' + seriesBase; f.fi = fo;
   S.files.push(f); n++;
  }
