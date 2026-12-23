@@ -355,7 +355,7 @@ async function getJSON(url, cacheKey){
 
 // עד שהשרת יסרוק מחדש (פעם ביום): שמות מתוקנים, ומקורות שהועברו ל"רק אצלי" לא מוצגים לציבור
 const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'" };
-const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || s.rav === 'הרב ראובן ששון' || (s.rav === 'הרב חיים בן שושן' && s.title === 'בית אל');
+const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || (s.rav === 'הרב ראובן ששון' && !/יוטיוב/.test(s.title || '')) || (s.rav === 'הרב חיים בן שושן' && s.title === 'בית אל');
 function ingest(idx, priv){
  if (!idx || !idx.files) return 0;
  const seriesBase = S.series.length;
@@ -768,6 +768,9 @@ function renderSearch(v){
  for (const f of S.files){ if (f.host) continue; const s = matchFile(f, P); if (s) scored.push([s, f]); }
  scored.sort((a,b) => b[0]-a[0] || a[1].name.localeCompare(b[1].name, 'he', {numeric:true}));
  let pre = '';
+ // הרב שזוהה בחיפוש – כרטיס שמוביל לדף שלו (כל התיקיות והסדרות)
+ const ravTiles = P.ravs.filter(r => S.ravs.has(r));
+ if (ravTiles.length) pre += `<div class="grid" style="margin-top:14px">${ravTiles.map(r => tile({ title:'📁 ' + r, sub:`${S.ravs.get(r).n.toLocaleString('he-IL')} שיעורים · לכל התיקיות`, go:{v:'rav',r} })).join('')}</div>`;
  // רבנים/סדרות שמתאימים לשם בלבד
  if (!P.ravs.length && P.words.length){
   const ravHits = [...S.ravs.keys()].filter(r => P.words.every(w => norm(r).includes(w))).slice(0,8);
