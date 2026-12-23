@@ -356,15 +356,18 @@ async function getJSON(url, cacheKey){
 }
 
 // עד שהשרת יסרוק מחדש (פעם ביום): שמות מתוקנים, ומקורות שהועברו ל"רק אצלי" לא מוצגים לציבור
-const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'" };
+const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'", 'הרב דוד ג':"הרב דוד ג'יאמי", 'הרב חנן אידלשטיין':'הרב חנן אדלשטיין' };
 // קבצים שאינם שיעור: הודעות קוליות, קבצים ריקים, "חסר"
 const JUNK = r => /הודעה קולית|[-–]\s*חסר\s*$|^ניגון אב הרחמים|^ניגונים בבית הרב דב/.test(r[1]) || (r[3] === 'a' && r[4] > 0 && r[4] < 20) || (r[3] === 'y' && !/[\u05D0-\u05EA]/.test(r[1]));
+// שיעורים שנאמרו לבנות/לנשים (אולפנות, מדרשות, שו"ת בנות) – לא מוצגים
+const FOR_WOMEN = (se, fo, name) => /שו["״]ת בנות|שיעורים ל(נשים|בנות)/.test(se.title + ' ' + fo.path.join(' ')) || /(שיעור|שות|שו["״]ת|מפגש)\s+(ל?בנות|לאברכיות|לנשים)(?![\u05D0-\u05EA])|בנות (מדרשה|אולפנה|אולפנא|שירות|ישיבה|סמינר)|לאברכיות|שיעור ל\S+,? אולפנת|ל?תלמידות|לבנות (ה?אולפנה|ה?מדרשה|ה?סמינר)|כנס נשים|ערב נשים/.test(name);
 // שם תצוגה לקבצים ששמם באנגלית/מספרים בלבד (למשל kas_orot_hkodesh_B_01_5775 או Idx 17041): "שם התיקייה – שיעור 1"
 function prettyName(raw, fo, se){
  const t = String(raw).replace(/\.(mp3|m4a|wav|mp4|aac|ogg|wma|amr|opus)\s*$/i, '').trim();
  if (/[\u05D0-\u05EA]/.test(t)) return t;
  const folder = dn(fo.path[fo.path.length-1] || se.title || '', se.rav) || se.title || 'שיעור';
- const ns = (t.match(/\d+/g) || []).filter(n => n.length <= 3);
+ if (/\d{5,}/.test(t)) return null; // מספר זיהוי ארוך (Idx 24916) – ממספרים לפי הסדר
+ const ns = [...t.matchAll(/\d+/g)].filter(m => m[0].length <= 3 && !(/[A-Za-z]/.test(t[m.index-1] || '') && /[A-Za-z]/.test(t[m.index + m[0].length] || ''))).map(m => m[0]);
  if (ns.length) return folder + ' – שיעור ' + Number(ns[ns.length-1]);
  return null; // ימוספר לפי הסדר בתיקייה
 }
@@ -381,7 +384,7 @@ function ingest(idx, priv){
   if (known.has(r[0])) continue;
   const fo = folders[r[2]]; const se = S.series[fo.s];
   if (se.skip) continue;
-  if (JUNK(r)) continue;
+  if (JUNK(r) || FOR_WOMEN(se, fo, r[1])) continue;
   const raw = r[1]; r = r.slice(); r[1] = prettyName(raw, fo, se);
   const seq = r[1] === null; if (seq) r[1] = dn(fo.path[fo.path.length-1] || se.title || '', se.rav) || se.title || 'שיעור';
   const nname = norm(r[1]);
@@ -394,17 +397,20 @@ function ingest(idx, priv){
   let topic = (own[0] && own[0].topic) || se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
   const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf, src:se.src };
   f.hay = norm([f.rav, f.via, f.src, f.path.join(' '), f.name, f.topic].join(' '));
-  f.nname = nname; if (seq) f.seqRaw = raw;
+  f.nname = nname; if (!/[\u05D0-\u05EA]/.test(raw)) { f.prettyRaw = raw; f.base = seq ? r[1] : r[1].replace(/ – שיעור \d+$/, ''); f.seq = seq; }
   f.fo = r[2] + ':' + seriesBase; f.fi = fo;
   S.files.push(f); n++;
  }
- // קבצים בלי שם ובלי מספר (למשל Idx 17041): ממספרים לפי הסדר בתיקייה
- const bySeq = new Map();
- for (const f of S.files) if (f.seqRaw && !f.seqDone){ const a = bySeq.get(f.fo) || []; a.push(f); bySeq.set(f.fo, a); }
- for (const a of bySeq.values()){
-  if (a.length < 2){ a.forEach(f => f.seqDone = 1); continue; }
-  a.sort((x,y) => x.seqRaw.localeCompare(y.seqRaw, 'en', { numeric:true }));
-  a.forEach((f,i) => { f.name = f.name + ' – שיעור ' + (i+1); f.nname = norm(f.name); f.seqDone = 1; });
+ // שמות שהומרו (אנגלית/מספרים): אם בתיקייה יש כפילויות או קבצים בלי מספר – ממספרים את כולם לפי הסדר
+ const byFo = new Map();
+ for (const f of S.files) if (f.prettyRaw && !f.pdone){ const a = byFo.get(f.fo) || []; a.push(f); byFo.set(f.fo, a); }
+ for (const a of byFo.values()){
+  a.forEach(f => f.pdone = 1);
+  const names = new Set(a.map(f => f.name));
+  if (!a.some(f => f.seq) && names.size === a.length) continue;
+  if (a.length === 1) continue;
+  a.sort((x,y) => x.prettyRaw.localeCompare(y.prettyRaw, 'en', { numeric:true }));
+  a.forEach((f,i) => { f.name = f.base + ' – שיעור ' + (i+1); f.nname = norm(f.name); });
  }
  attachSheets();
  rebuildMaps();
@@ -444,6 +450,7 @@ function confRavs(){
   const name = 'הרב ' + m[1].trim();
   const last = name.replace(/["'״׳]/g,'').split(' ').pop();
   f.also = known.has(name) ? name : (byLast.get(last) && name.split(' ').length <= 3 ? byLast.get(last) : name);
+  f.also = RENAME[f.also] || f.also;
  }
 }
 function rebuildMaps(){
