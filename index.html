@@ -355,6 +355,17 @@ async function getJSON(url, cacheKey){
 
 // עד שהשרת יסרוק מחדש (פעם ביום): שמות מתוקנים, ומקורות שהועברו ל"רק אצלי" לא מוצגים לציבור
 const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'" };
+// קבצים שאינם שיעור: הודעות קוליות, קבצים ריקים, "חסר"
+const JUNK = r => /הודעה קולית|[-–]\s*חסר\s*$/.test(r[1]) || (r[3] === 'a' && r[4] > 0 && r[4] < 20);
+// שם תצוגה לקבצים ששמם באנגלית/מספרים בלבד (למשל kas_orot_hkodesh_B_01_5775 או Idx 17041): "שם התיקייה – שיעור 1"
+function prettyName(raw, fo, se){
+ const t = String(raw).replace(/\.(mp3|m4a|wav|mp4|aac|ogg|wma|amr|opus)\s*$/i, '').trim();
+ if (/[\u05D0-\u05EA]/.test(t)) return t;
+ const folder = dn(fo.path[fo.path.length-1] || se.title || '', se.rav) || se.title || 'שיעור';
+ const ns = (t.match(/\d+/g) || []).filter(n => n.length <= 3);
+ if (ns.length) return folder + ' – שיעור ' + Number(ns[ns.length-1]);
+ return null; // ימוספר לפי הסדר בתיקייה
+}
 const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || (s.rav === 'הרב ראובן ששון' && !/יוטיוב/.test(s.title || '')) || (s.rav === 'הרב חיים בן שושן' && s.title === 'בית אל');
 function ingest(idx, priv){
  if (!idx || !idx.files) return 0;
@@ -364,10 +375,13 @@ function ingest(idx, priv){
  folders.forEach(f => { const p = []; let x = f; let guard = 0; while (x && guard++ < 30){ p.unshift(x.name); x = x.parent === -1 ? null : folders[x.parent]; } f.path = p; f.npath = p.map(norm); });
  const known = new Set(S.files.concat(S.ytHidden || []).map(f => f.id));
  let n = 0;
- for (const r of idx.files){
+ for (let r of idx.files){
   if (known.has(r[0])) continue;
   const fo = folders[r[2]]; const se = S.series[fo.s];
   if (se.skip) continue;
+  if (JUNK(r)) continue;
+  const raw = r[1]; r = r.slice(); r[1] = prettyName(raw, fo, se);
+  const seq = r[1] === null; if (seq) r[1] = dn(fo.path[fo.path.length-1] || se.title || '', se.rav) || se.title || 'שיעור';
   const nname = norm(r[1]);
   // זיהוי ספרים: פעם אחת לכל תיקייה, ולכל קובץ רק לפי השם שלו
   if (!fo.books){ fo.books = detectBooks(fo.npath.slice(se.title ? 0 : 1)); fo.own = detectBooks(fo.npath.slice(1)); }
@@ -378,9 +392,17 @@ function ingest(idx, priv){
   let topic = (own[0] && own[0].topic) || se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
   const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf };
   f.hay = norm([f.rav, f.via, f.path.join(' '), f.name, f.topic].join(' '));
-  f.nname = nname;
+  f.nname = nname; if (seq) f.seqRaw = raw;
   f.fo = r[2] + ':' + seriesBase; f.fi = fo;
   S.files.push(f); n++;
+ }
+ // קבצים בלי שם ובלי מספר (למשל Idx 17041): ממספרים לפי הסדר בתיקייה
+ const bySeq = new Map();
+ for (const f of S.files) if (f.seqRaw && !f.seqDone){ const a = bySeq.get(f.fo) || []; a.push(f); bySeq.set(f.fo, a); }
+ for (const a of bySeq.values()){
+  if (a.length < 2){ a.forEach(f => f.seqDone = 1); continue; }
+  a.sort((x,y) => x.seqRaw.localeCompare(y.seqRaw, 'en', { numeric:true }));
+  a.forEach((f,i) => { f.name = f.name + ' – שיעור ' + (i+1); f.nname = norm(f.name); f.seqDone = 1; });
  }
  attachSheets();
  rebuildMaps();
@@ -490,9 +512,11 @@ const STOP = new Set(['של','על','את','עם','שיעור','שיעורים',
 function parseQuery(q){
  let rest = norm(q);
  const P = { ravs:[], books:[], topics:[], types:[], words:[] };
- // רבנים
+ // רבנים (שם משפחה שהוא חלק משם ספר שבחיפוש – למשל "מורה" ב"מורה נבוכים" – לא נחשב לרב)
+ const bookPhrases = BOOK_INDEX.flatMap(b => b.keys).filter(k => k.includes(' ') && (' '+rest+' ').includes(' '+k+' '));
  for (const rk of RAV_KEYS){
   if (P.ravs.includes(rk.name)) continue;
+  if (!rk.k.includes(' ') && bookPhrases.some(p => (' '+p+' ').includes(' '+rk.k+' ')) && !new RegExp('(^| )ה?רבי? '+rk.k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( |$)').test(rest)) continue;
   const re = new RegExp('(^| )(הרב |רב |ה?רבי )?'+rk.k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?= )');
   if (re.test(rest)){ P.ravs.push(rk.name); rest = rest.replace(re,' '); }
  }
