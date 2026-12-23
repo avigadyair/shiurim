@@ -55,7 +55,8 @@ function sources_() {
       priv: /^(כן|v|✓|true|פנימי)$/i.test(String(r[4]).trim()),
       multi: String(r[6]).trim() === 'כמה רבנים',
       conf: /כנס/.test(String(r[6])),
-      titled: /רק עם כותרת/.test(String(r[7]))
+      titled: /רק עם כותרת/.test(String(r[7])),
+      src: (String(r[7]).match(/יוטיוב\s*[–-]\s*([^(]+?)\s*(\(|$)/) || [])[1] || ''
     });
   });
   return out;
@@ -105,7 +106,7 @@ function startCrawl_() {
 function refreshSettings_(st) { st.excl = exclusions_(); st.alias = aliases_(); st.fnames = folderNames_(); st.canon = 0; }
 
 function addSource_(st, s) {
-  const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0 }) - 1;
+  const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0, src: s.src || '' }) - 1;
   if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
   if (s.yt) { const yfi = st.folders.push([-1, s.series || s.rav, si]) - 1; st.queue.push({ yt: 1, id: s.id, si: si, fi: yfi }); return; }
   const fi = st.folders.push([-1, s.series || s.rav, si]) - 1;
@@ -125,7 +126,7 @@ function applySheet_() {
     x.hide = s ? 0 : 1; // מקור שנמחק או סומן "פעיל: לא"
     if (!s) return;
     x.priv = s.priv ? 1 : 0; x.conf = s.conf ? 1 : 0;
-    if (x.via) x.rav = x.rav0; else { x.rav = s.rav; x.title = s.series; x.topic = s.topic; }
+    if (x.via) x.rav = x.rav0; else { x.rav = s.rav; x.title = s.series; x.topic = s.topic; x.src = s.src || ''; }
   });
   refreshSettings_(st);
   st.queue = []; st.errors = st.errors || [];
@@ -354,7 +355,7 @@ function build_(st, priv) {
   st.folders.forEach(function (d, i) {
     if (!used[i]) return;
     const s = d[2], x = st.series[s];
-    if (smap[s] === undefined) { smap[s] = series.length; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0]); }
+    if (smap[s] === undefined) { smap[s] = series.length; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0, x.src || '']); }
     let parent = d[0] === -1 ? -1 : fmap[d[0]];
     let name = (st.fnames && st.fnames[d[1]]) || d[1];
     if (d[0] === -1 && !x.via) {

@@ -358,7 +358,7 @@ async function getJSON(url, cacheKey){
 // עד שהשרת יסרוק מחדש (פעם ביום): שמות מתוקנים, ומקורות שהועברו ל"רק אצלי" לא מוצגים לציבור
 const RENAME = { 'הרב דוד':'הרב דוד טורנר', 'הרב מקובר':'הרב מנחם מקובר', 'הרב פדיה':'הרב פדיה נגר', 'הרב שלמה':'הרב שלמה דרייפוס', 'הרב שמחה בונים':'הרב שמחה בונים כהן', 'הרב צמח':'הרב צמח הלפרין', 'מניטו':"הרב יהודה ליאון אשכנזי – 'מניטו'" };
 // קבצים שאינם שיעור: הודעות קוליות, קבצים ריקים, "חסר"
-const JUNK = r => /הודעה קולית|[-–]\s*חסר\s*$/.test(r[1]) || (r[3] === 'a' && r[4] > 0 && r[4] < 20);
+const JUNK = r => /הודעה קולית|[-–]\s*חסר\s*$|^ניגון אב הרחמים|^ניגונים בבית הרב דב/.test(r[1]) || (r[3] === 'a' && r[4] > 0 && r[4] < 20) || (r[3] === 'y' && !/[\u05D0-\u05EA]/.test(r[1]));
 // שם תצוגה לקבצים ששמם באנגלית/מספרים בלבד (למשל kas_orot_hkodesh_B_01_5775 או Idx 17041): "שם התיקייה – שיעור 1"
 function prettyName(raw, fo, se){
  const t = String(raw).replace(/\.(mp3|m4a|wav|mp4|aac|ogg|wma|amr|opus)\s*$/i, '').trim();
@@ -372,7 +372,7 @@ const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || (s.rav === '
 function ingest(idx, priv){
  if (!idx || !idx.files) return 0;
  const seriesBase = S.series.length;
- idx.series.forEach(s => { const x = { rav: RENAME[s[0]] || s[0], title:s[1], topic:s[2], via:s[3], conf:s[4], priv }; if (!priv && NOT_PUBLIC(x)) x.skip = 1; S.series.push(x); });
+ idx.series.forEach(s => { const x = { rav: RENAME[s[0]] || s[0], title:s[1], topic:s[2], via:s[3], conf:s[4], src:s[5]||'', priv }; if (!priv && NOT_PUBLIC(x)) x.skip = 1; S.series.push(x); });
  const folders = idx.folders.map(f => ({ parent:f[0], name:f[1], s: seriesBase + f[2] }));
  folders.forEach(f => { const p = []; let x = f; let guard = 0; while (x && guard++ < 30){ p.unshift(x.name); x = x.parent === -1 ? null : folders[x.parent]; } f.path = p; f.npath = p.map(norm); });
  const known = new Set(S.files.concat(S.ytHidden || []).map(f => f.id));
@@ -392,8 +392,8 @@ function ingest(idx, priv){
   // נושא: לפי הספר שמזוהה בשם השיעור או בתיקייה, ואם אין – לפי הנושא שבגיליון
   const own = fb.length ? fb.concat(fo.own) : fo.own;
   let topic = (own[0] && own[0].topic) || se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
-  const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf };
-  f.hay = norm([f.rav, f.via, f.path.join(' '), f.name, f.topic].join(' '));
+  const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf, src:se.src };
+  f.hay = norm([f.rav, f.via, f.src, f.path.join(' '), f.name, f.topic].join(' '));
   f.nname = nname; if (seq) f.seqRaw = raw;
   f.fo = r[2] + ':' + seriesBase; f.fi = fo;
   S.files.push(f); n++;
@@ -467,8 +467,19 @@ function rebuildMaps(){
   [...keys].forEach(k => { if (k.length >= 3) RAV_KEYS.push({ k, name }); });
  }
  RAV_KEYS.sort((a,b) => b.k.length - a.k.length);
+ // שמות מקורות (ישיבות / ערוצים) לחיפוש
+ const srcs = new Set(S.files.map(f => f.src).filter(Boolean));
+ SRC_KEYS = [...srcs].map(name => {
+  const n = norm(name).trim(); const short = n.replace(/^(ישיבת|ישיבה|בית המדרש|הישיבה הגבוהה) /,'').trim(); const w = short.split(' ');
+  const keys = new Set([n, 'ישיבת ' + short]);
+  if (w.length >= 2) keys.add(short);
+  if (w.length >= 3) for (let i = 0; i + 1 < w.length; i++) keys.add(w[i] + ' ' + w[i+1]);
+  return { name, keys: [...keys].filter(k => k.length >= 4).sort((a,b) => b.length - a.length) };
+ });
+ SRC_KEYS.sort((a,b) => b.keys[0].length - a.keys[0].length);
 }
 let RAV_KEYS = [];
+let SRC_KEYS = [];
 
 async function load(){
  const pub = await getJSON('data/index.json?v=' + Math.floor(Date.now() / 600000), 'pub').catch(() => getJSON(API + '?action=index', 'pub'));
@@ -518,6 +529,11 @@ const STOP = new Set(['של','על','את','עם','שיעור','שיעורים',
 function parseQuery(q){
  let rest = norm(q);
  const P = { ravs:[], books:[], topics:[], types:[], words:[] };
+ // מקור – ישיבה / ערוץ (למשל "אלון מורה", "ישיבת הכותל")
+ P.srcs = [];
+ for (const sk of SRC_KEYS){
+  for (const k of sk.keys){ if ((' '+rest+' ').includes(' '+k+' ')){ P.srcs.push(sk.name); rest = (' '+rest+' ').replace(' '+k+' ',' ').replace(/ ישיבת /,' '); break; } }
+ }
  // רבנים (שם משפחה שהוא חלק משם ספר שבחיפוש – למשל "מורה" ב"מורה נבוכים" – לא נחשב לרב)
  const bookPhrases = BOOK_INDEX.flatMap(b => b.keys).filter(k => k.includes(' ') && (' '+rest+' ').includes(' '+k+' '));
  for (const rk of RAV_KEYS){
@@ -552,6 +568,7 @@ function parseQuery(q){
 }
 function matchFile(f, P){
  if (P.ravs.length && !P.ravs.includes(f.rav) && !P.ravs.includes(f.also)) return 0;
+ if (P.srcs && P.srcs.length && !P.srcs.includes(f.src)) return 0;
  if (P.topics.length && !P.topics.includes(f.topic)) return 0;
  if (P.types.length && !P.types.includes(f.type)) return 0;
  let score = 1;
@@ -790,6 +807,7 @@ function renderSearch(v){
  const P = parseQuery(v.q || '');
  const und = $('#und');
  const chips = [];
+ (P.srcs||[]).forEach(r => chips.push(['rav','מקור',r]));
  P.ravs.forEach(r => chips.push(['rav','רב',r]));
  P.books.forEach(b => { const l = P.labels && P.labels.get(b); const isAlias = l && l !== norm(b.name).trim() && l !== b.name; chips.push(['book', isAlias ? b.name : 'ספר', isAlias ? ((b.orig && b.orig[l]) || l) : b.name]); });
  P.topics.forEach(t => chips.push(['topic','נושא',t]));
