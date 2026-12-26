@@ -535,6 +535,43 @@ async function load(){
  } catch(e){ if (!pub.cached){ $('#stat').textContent = 'לא הצלחתי לטעון את הרשימה. בדוק חיבור לאינטרנט ונסה שוב.'; } }
  loadPrivate();
 }
+/* ---------- נתוני האזנה (נאספים בעילום שם; מוצגים רק בכניסה האישית) ---------- */
+const HUB = 'https://kymvnwxvooouwtfsvrue.supabase.co/functions/v1/hub';
+const hubDevice = () => (window.AppHub && AppHub.device) || LS.get('anonDev', '') || (LS.set('anonDev', 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)), LS.get('anonDev', ''));
+const TRACKED = new Set();
+function track(f, kind){
+ if (!f || !f.id) return;
+ const k = kind + ':' + f.id; if (TRACKED.has(k)) return; TRACKED.add(k);
+ try { fetch(HUB + '/play', { method:'POST', headers:{ 'Content-Type':'application/json' }, keepalive:true,
+  body: JSON.stringify({ app:'shiurim', item:f.id, device:hubDevice(), kind, rav:f.rav, folder:f.path.join(' › '), title:f.name }) }).catch(() => {}); } catch(e){}
+ if (STATS){ const r = STATS.get(f.id) || [0,0]; if (kind === 'dl') r[1]++; else r[0]++; STATS.set(f.id, r); }
+}
+let STATS = null, STATS_AT = 0;
+async function loadStats(force){
+ if (!S.priv || (!force && STATS && Date.now() - STATS_AT < 5*60e3)) return;
+ try {
+  const j = await fetch(HUB + '/stats', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ app:'shiurim', key: LS.get('key','') }) }).then(r => r.json());
+  if (!j.rows) return;
+  STATS = new Map(j.rows.map(r => [r[0], [r[1]||0, r[2]||0]])); STATS_AT = Date.now();
+  if (['home','rav','folder','top','search','browse','fav','recent'].includes(VIEW.v)) render();
+ } catch(e){}
+}
+const plays = f => { const r = STATS && STATS.get(f.id); return r ? r[0] + r[1] : 0; };
+const sumPlays = files => files.reduce((s, f) => s + plays(f), 0);
+const playsTag = n => STATS && S.priv ? ` · 🎧 ${n.toLocaleString('he-IL')}` : '';
+function renderTop(){
+ if (!S.priv){ $('#view').innerHTML = '<div class="empty"><b>זמין רק בכניסה האישית</b></div>'; return; }
+ if (!STATS){ $('#view').innerHTML = '<div class="empty"><b>טוען נתוני האזנה…</b></div>'; loadStats(true); return; }
+ const files = S.files.filter(f => !f.host && plays(f) > 0).sort((a,b) => plays(b) - plays(a));
+ const fold = new Map(), ravs = new Map();
+ for (const f of files){ const k = f.rav + '\u0000' + (f.path[0] || ''); fold.set(k, (fold.get(k)||0) + plays(f)); ravs.set(f.rav, (ravs.get(f.rav)||0) + plays(f)); }
+ const tot = sumPlays(files);
+ let h = `<h2 class="sec">הכי נשמעים <small>${tot.toLocaleString('he-IL')} האזנות והורדות</small></h2><p style="color:var(--mute);margin:-6px 0 12px;font-size:14px">כל מכשיר נספר פעם אחת ביום לכל שיעור. הנתונים מוצגים רק לך.</p>`;
+ h += `<h2 class="sec" style="font-size:24px">רבנים</h2><div class="grid">${[...ravs.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([r,n]) => tile({ title:r, sub:`🎧 ${n.toLocaleString('he-IL')}`, go:{v:'rav',r} })).join('')}</div>`;
+ h += `<h2 class="sec" style="font-size:24px">סדרות ותיקיות</h2><div class="grid">${[...fold.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,n]) => { const [r,p] = k.split('\u0000'); return tile({ title:dn(p, r), sub:`${r} · 🎧 ${n.toLocaleString('he-IL')}`, go: p ? {v:'folder',r,p:[p]} : {v:'rav',r} }); }).join('')}</div>`;
+ h += `<h2 class="sec" style="font-size:24px">שיעורים</h2>`;
+ renderList(files.slice(0, 300), null, '', true, h);
+}
 async function loadPrivate(){
  const key = LS.get('key','');
  S.priv = !!key; $('#lockBtn').classList.toggle('on', S.priv);
@@ -546,6 +583,7 @@ async function loadPrivate(){
   if (j && j.ok === false){ toast('המפתח האישי לא תקין'); LS.set('key',''); S.priv=false; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f=>!f.priv); rebuildMaps(); render(); return; }
   if (j && j.files){ S.files = S.files.filter(f => !f.priv); S.ytHidden = (S.ytHidden || []).filter(f => !f.priv); ingest(j, true); afterLoad(); }
  } catch(e){}
+ loadStats(true);
 }
 // הצגה / הסתרה של שיעורים מיוטיוב (נשמר במכשיר)
 const showYT = () => LS.get('yt', true) !== false;
@@ -566,6 +604,7 @@ function loadAudio(){
  }).catch(() => {});
 }
 function afterLoad(fromCache){
+ if (S.priv) setTimeout(() => loadStats(), 1500);
  applyYT();
  if (AUDIO && AUDIO.size) for (const f of S.files) if (f.type === 'y' && AUDIO.has(f.id)) f.aud = 1;
  loadAudio();
@@ -670,6 +709,7 @@ function render(){
  }
  if (v.v === 'file') return renderLesson(v);
  if (v.v === 'book') { VIEW = { v:'browse', fb:v.id }; return render(); }
+ if (v.v === 'top') return renderTop();
  if (v.v === 'fav') return renderList(S.files.filter(f => FAV.has(f.id)), 'מועדפים', 'עוד לא סימנת מועדפים. לחץ על הלב ליד שיעור.');
  if (v.v === 'recent') { const m = new Map(S.files.map(f => [f.id, f])); return renderList(RECENT.map(id => m.get(id)).filter(Boolean), 'האזנתי לאחרונה', 'עוד לא האזנת לשיעורים.', true); }
  renderHome();
@@ -683,6 +723,7 @@ function renderHome(){
  const topics = [...S.topics.entries()].sort((a,b) => b[1]-a[1]);
  const rec = RECENT.slice(0,4).map(id => S.files.find(f => f.id === id)).filter(Boolean);
  let h = `<div class="callout"><p>יש לכם מה להגיד? משהו לא במקום? יש לכם שיעורים נוספים בדרייב שאפשר לשתף עם הציבור? יש שיעורים באתר שלא אמורים להתפרסם?</p><button data-msg="1">שילחו הודעה למנהל האתר כאן &gt;&gt;</button></div>`;
+ if (S.priv) h += `<button class="more" style="margin:0 0 14px" data-go='{"v":"top"}'>📊 הכי נשמעים – נתוני האזנה</button>`;
  if (rec.length) h += `<h2 class="sec">להמשיך מאיפה שעצרת</h2><div class="list">${rec.map(rowHTML).join('')}</div>`;
  h += `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'browse',ft:t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
  h += `<h2 class="sec">רבנים <small>${S.ravs.size}</small></h2><div class="grid">${ravs.slice(0,24).map(r => tile({ title:r.name, sub:`${r.n.toLocaleString('he-IL')} שיעורים`, priv:r.priv, color: topicColor([...r.topics.entries()].sort((a,b)=>b[1]-a[1])[0][0]), go:{v:'rav',r:r.name} })).join('')}</div>`;
@@ -702,21 +743,23 @@ function renderRav(v){
  const files = S.files.filter(f => (f.rav === v.r || f.also === v.r) && !f.host);
  const groups = new Map();
  for (const f of files){ const k = f.path[0]; groups.set(k, (groups.get(k)||0)+1); }
+ const gp = new Map(); if (STATS && S.priv) for (const f of files) gp.set(f.path[0], (gp.get(f.path[0])||0) + plays(f));
  if (groups.size === 1) return renderFolder({ v:'folder', r:v.r, p:[[...groups.keys()][0]], single:1 });
  let h = crumbs([{ t:'רבנים', go:{v:'ravs'} }, { t:v.r }]);
- h += `<h2 class="sec">${esc(v.r)} <small>${files.length.toLocaleString('he-IL')} שיעורים</small></h2>` + shareBar({v:'rav',r:v.r}, v.r);
- h += `<div class="grid" style="margin-top:12px">${[...groups.entries()].sort((a,b)=>byNum(a[0],b[0])).map(([k,n]) => tile({ title:dn(k, v.r), sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:[k]} })).join('')}</div>`;
+ h += `<h2 class="sec">${esc(v.r)} <small>${files.length.toLocaleString('he-IL')} שיעורים${playsTag(sumPlays(files))}</small></h2>` + shareBar({v:'rav',r:v.r}, v.r);
+ h += `<div class="grid" style="margin-top:12px">${[...groups.entries()].sort((a,b)=>byNum(a[0],b[0])).map(([k,n]) => tile({ title:dn(k, v.r), sub:`${n.toLocaleString('he-IL')} שיעורים${playsTag(gp.get(k)||0)}`, go:{v:'folder',r:v.r,p:[k]} })).join('')}</div>`;
  $('#view').innerHTML = h;
 }
 function hasSub(files, depth){ return files.some(f => f.path.length > depth); }
 function renderFolder(v){
  const files = S.files.filter(f => (f.rav === v.r || f.also === v.r) && !f.host && v.p.every((p,i) => f.path[i] === p));
  const subs = new Map(), direct = [];
- for (const f of files){ if (f.path.length > v.p.length){ const k = f.path[v.p.length]; subs.set(k, (subs.get(k)||0)+1); } else direct.push(f); }
+ const sp = new Map();
+ for (const f of files){ if (f.path.length > v.p.length){ const k = f.path[v.p.length]; subs.set(k, (subs.get(k)||0)+1); sp.set(k, (sp.get(k)||0) + plays(f)); } else direct.push(f); }
  let c = [{ t:'רבנים', go:{v:'ravs'} }, { t:v.r, go:{v:'rav',r:v.r} }];
  v.p.forEach((p,i) => { if (i === 0 && v.single) return; c.push(i === v.p.length-1 ? { t:dn(p, v.r) } : { t:dn(p, v.r), go:{v:'folder',r:v.r,p:v.p.slice(0,i+1),single:v.single} }); });
- let h = crumbs(c) + `<h2 class="sec">${esc(v.single && v.p.length === 1 ? v.r : dn(v.p[v.p.length-1], v.r))} <small>${files.length.toLocaleString('he-IL')}</small></h2>` + shareBar({v:'folder',r:v.r,p:v.p,single:v.single}, v.single && v.p.length === 1 ? v.r : v.r + ' – ' + dn(v.p[v.p.length-1]));
- if (subs.size) h += `<div class="grid">${[...subs.entries()].sort((a,b)=>byNum(a[0],b[0])).map(([k,n]) => tile({ title:dn(k, v.r), sub:`${n.toLocaleString('he-IL')} שיעורים`, go:{v:'folder',r:v.r,p:v.p.concat(k),single:v.single} })).join('')}</div>`;
+ let h = crumbs(c) + `<h2 class="sec">${esc(v.single && v.p.length === 1 ? v.r : dn(v.p[v.p.length-1], v.r))} <small>${files.length.toLocaleString('he-IL')}${playsTag(sumPlays(files))}</small></h2>` + shareBar({v:'folder',r:v.r,p:v.p,single:v.single}, v.single && v.p.length === 1 ? v.r : v.r + ' – ' + dn(v.p[v.p.length-1]));
+ if (subs.size) h += `<div class="grid">${[...subs.entries()].sort((a,b)=>byNum(a[0],b[0])).map(([k,n]) => tile({ title:dn(k, v.r), sub:`${n.toLocaleString('he-IL')} שיעורים${playsTag(sp.get(k)||0)}`, go:{v:'folder',r:v.r,p:v.p.concat(k),single:v.single} })).join('')}</div>`;
  if (subs.size && direct.length) h += `<h2 class="sec" style="font-size:24px">שיעורים בתיקייה הזו</h2>`;
  renderList(subs.size ? direct : files, null, subs.size && !direct.length ? ' ' : '', false, h);
 }
@@ -762,7 +805,7 @@ function rowHTML(f){
  const pos = POS[f.id], dur = f.dur || (pos && pos.d);
  const est = !dur && f.type === 'a' && f.kb ? Math.round(minutesOf(f)) : 0;
  const kind = { a:'שמע', v:'וידאו', p:'PDF', d:'מסמך', y:'יוטיוב' }[f.type];
- const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.map(x => dn(x, f.rav)).join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : est ? ` · כ-${est} דק׳` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '');
+ const sub = [`<button data-go='${esc(JSON.stringify({v:'rav',r:f.rav}))}'>${esc(f.rav)}</button>`, esc(f.path.map(x => dn(x, f.rav)).join(' › '))].filter(Boolean).join(' · ') + ` · ${kind}` + (dur ? ` · ${fmtT(dur)}` : est ? ` · כ-${est} דק׳` : f.kb ? ` · ${f.kb >= 1024 ? (f.kb/1024).toFixed(1)+'MB' : f.kb+'KB'}` : '') + (f.priv ? ' · 🔒' : '') + (STATS && S.priv && plays(f) ? playsTag(plays(f)) : '');
  const prog = pos && pos.d ? `<div class="prog"><i style="width:${Math.min(100, pos.t/pos.d*100)}%"></i></div>` : '';
  const att = f.att && f.att.length ? `<div class="att">${f.att.map(a => `<button data-play="${esc(a.id)}">📄 ${esc(a.type === 'p' ? 'דף מקורות' : 'מסמך')}${f.att.length > 1 ? ': ' + esc(a.name) : ''}</button>`).join('')}</div>` : '';
  return `<div class="row t-${f.type}${playing?' now':''}" data-id="${esc(f.id)}"><button class="play" data-play="${esc(f.id)}" aria-label="${isAud(f)?'השמעה':'פתיחה'}">${playing && !$('#audio').paused ? PAUSE : (f.type === 'y' && f.aud ? PLAY_I : ICON[f.type])}</button><div class="meta"><b>${esc(f.name)}</b><small>${sub}</small>${att}${prog}</div><div class="acts">${f.type === 'y' && f.aud ? `<button class="act yt" data-yt="${esc(f.id)}" aria-label="צפייה ביוטיוב" title="צפייה ביוטיוב">${ICON.y}</button>` : ''}${f.type === 'y' && !f.aud ? '' : `<button class="act dl" data-dl="${esc(f.id)}" aria-label="הורדת שמע" title="הורדה">${DL}</button>`}<button class="act" data-share="${esc(f.id)}" aria-label="שיתוף" title="שיתוף">${SHARE}</button><button class="fav act" data-fav="${esc(f.id)}" aria-pressed="${FAV.has(f.id)}" aria-label="מועדף">${FAV.has(f.id)?HEART:HEART0}</button></div></div>`;
@@ -945,6 +988,7 @@ function srcFor(f){
 function driveView(f, preview){
  if (f.type === 'y') return preview ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(f.id) + '?autoplay=1&rel=0&modestbranding=1' : 'https://www.youtube.com/watch?v=' + encodeURIComponent(f.id); return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + (preview ? '/preview' : '/view') + (f.rk ? '?resourcekey=' + encodeURIComponent(f.rk) : ''); }
 function openFile(f){
+ track(f, 'play');
  if (!isAud(f)) return openViewer(f);
  if (PL.file && PL.file.id === f.id){ audio.paused ? audio.play() : audio.pause(); return; }
  PL.file = f; PL.tried = false;
@@ -1015,6 +1059,7 @@ function shareBar(view, title){
  return `<div class="secbar"><button data-sharev='${esc(JSON.stringify({view, title}))}'>${SHARE} שיתוף ${view.v === 'rav' || (view.single && view.p.length === 1) ? 'הרב' : view.v === 'folder' ? 'הסדרה' : 'הרשימה'}</button></div>`;
 }
 function downloadFile(f){
+ track(f, 'dl');
  if (f.type === 'y'){ if (!f.aud) return; const a = document.createElement('a'); a.href = srcFor(f); a.download = f.name + '.mp3'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); return; }
  const u = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id) + (f.rk ? '&resourcekey=' + encodeURIComponent(f.rk) : '');
  const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
@@ -1032,7 +1077,7 @@ function renderLesson(v){
 /* ---------- אירועים ---------- */
 document.addEventListener('click', e => {
  const g = e.target.closest('[data-go]'); if (g){ e.preventDefault(); go(JSON.parse(g.dataset.go)); return; }
- const yb = e.target.closest('[data-yt]'); if (yb){ const f = S.files.find(x => x.id === yb.dataset.yt); if (f) openViewer(f); return; }
+ const yb = e.target.closest('[data-yt]'); if (yb){ const f = S.files.find(x => x.id === yb.dataset.yt); if (f){ track(f, 'play'); openViewer(f); } return; }
  const p = e.target.closest('[data-play]'); if (p){ const f = S.files.find(x => x.id === p.dataset.play); if (f) openFile(f); return; }
  if (e.target.closest('[data-msg]')){ $('#msgDlg').showModal(); return; }
  const sf = e.target.closest('[data-setf]'); if (sf){ const v = Object.assign({}, VIEW, JSON.parse(sf.dataset.setf)); if (v.fs === null) delete v.fs; if (JSON.parse(sf.dataset.setf).fr) delete v.fs; go(v); return; }
@@ -1078,6 +1123,7 @@ $('#msgCancel').onclick = () => mdlg.close();
 $('#msgSend').onclick = async () => {
  const text = $('#msgText').value.trim(); if (!text) { $('#msgText').focus(); return; }
  const btn = $('#msgSend'); btn.disabled = true; btn.textContent = 'שולח…';
+  try { fetch(HUB + '/message', { method:'POST', headers:{ 'Content-Type':'application/json' }, keepalive:true, body: JSON.stringify({ app:'shiurim', name:$('#msgName').value, contact:$('#msgContact').value, text, page: location.href }) }); } catch(e){}
  try {
   const r = await fetch(API, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ action:'message', name:$('#msgName').value, contact:$('#msgContact').value, text, page: location.href }) }).then(r => r.json());
   if (r.ok){ mdlg.close(); $('#msgText').value = ''; toast('ההודעה נשלחה, תודה!'); } else toast(r.error || 'השליחה נכשלה');
