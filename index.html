@@ -379,7 +379,7 @@ function prettyName(raw, fo, se){
  if (ns.length) return folder + ' – שיעור ' + Number(ns[ns.length-1]);
  return null; // ימוספר לפי הסדר בתיקייה
 }
-const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || (s.rav === 'הרב ראובן ששון' && !/יוטיוב/.test(s.title || '')) || (s.rav === 'הרב חיים בן שושן' && s.title === 'בית אל');
+const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || s.rav === 'הרב נתניאל חייט' || (s.rav === 'הרב ראובן ששון' && !/יוטיוב/.test(s.title || '')) || (s.rav === 'הרב חיים בן שושן' && s.title === 'בית אל');
 function ingest(idx, priv){
  if (!idx || !idx.files) return 0;
  const seriesBase = S.series.length;
