@@ -383,7 +383,7 @@ const NOT_PUBLIC = s => s.rav === 'הרב איתמר שוורץ' || s.rav === '�
 function ingest(idx, priv){
  if (!idx || !idx.files) return 0;
  const seriesBase = S.series.length;
- idx.series.forEach(s => { const x = { rav: RENAME[s[0]] || s[0], title:s[1], topic:s[2], via:s[3], conf:s[4], src:s[5]||'', priv }; if (!priv && NOT_PUBLIC(x)) x.skip = 1; S.series.push(x); });
+ idx.series.forEach(s => { const x = { rav: RENAME[s[0]] || s[0], title:s[1], topic:s[2], via:s[3], conf:s[4], src:s[5]||'', priv }; if (!priv && NOT_PUBLIC(x)) x.np = 1; S.series.push(x); });
  const folders = idx.folders.map(f => ({ parent:f[0], name:f[1], s: seriesBase + f[2] }));
  folders.forEach(f => { const p = []; let x = f; let guard = 0; while (x && guard++ < 30){ p.unshift(x.name); x = x.parent === -1 ? null : folders[x.parent]; } f.path = p; f.npath = p.map(norm); });
  const known = new Set(S.files.concat(S.ytHidden || []).map(f => f.id));
@@ -417,6 +417,7 @@ function ingest(idx, priv){
   }
   if (f.path.some(p => FOLDER_HE[p])){ f.path = f.path.map(p => FOLDER_HE[p] || p); f.hay = norm([f.rav, f.via, f.src, f.path.join(' '), f.name, f.topic].join(' ')); }
   f.fo = r[2] + ':' + seriesBase; f.fi = fo;
+  if (se.np){ f.priv = true; f.np = 1; (S.npFiles || (S.npFiles = [])).push(f); continue; }
   S.files.push(f); n++;
  }
  // שמות שהומרו (אנגלית/מספרים): אם בתיקייה יש כפילויות או קבצים בלי מספר – ממספרים את כולם לפי הסדר
@@ -560,7 +561,7 @@ const plays = f => { const r = STATS && STATS.get(f.id); return r ? r[0] + r[1] 
 const sumPlays = files => files.reduce((s, f) => s + plays(f), 0);
 const playsTag = n => STATS && S.priv ? ` · 🎧 ${n.toLocaleString('he-IL')}` : '';
 function renderTop(){
- if (!S.priv){ $('#view').innerHTML = '<div class="empty"><b>זמין רק בכניסה האישית</b></div>'; return; }
+ if (!S.priv || S.level !== 'owner'){ $('#view').innerHTML = '<div class="empty"><b>זמין רק בכניסה האישית</b></div>'; return; }
  if (!STATS){ $('#view').innerHTML = '<div class="empty"><b>טוען נתוני האזנה…</b></div>'; loadStats(true); return; }
  const files = S.files.filter(f => !f.host && plays(f) > 0).sort((a,b) => plays(b) - plays(a));
  const fold = new Map(), ravs = new Map();
@@ -572,18 +573,25 @@ function renderTop(){
  h += `<h2 class="sec" style="font-size:24px">שיעורים</h2>`;
  renderList(files.slice(0, 300), null, '', true, h);
 }
+// שיעורים שמוסתרים מהמאגר הכללי: בקוד הראשי – הכול; בקוד האורח – בלי הרב ראובן ששון והרב נתניאל חייט
+const GUEST_HIDE = new Set(['הרב ראובן ששון', 'הרב נתניאל חייט']);
+function addNP(){
+ if (!S.priv || !S.level || !S.npFiles) return;
+ const have = new Set(S.files.map(f => f.id));
+ for (const f of S.npFiles) if (!have.has(f.id) && !(S.level === 'guest' && GUEST_HIDE.has(f.rav))) S.files.push(f);
+}
 async function loadPrivate(){
  const key = LS.get('key','');
  S.priv = !!key; $('#lockBtn').classList.toggle('on', S.priv);
  if (!key) return;
  try {
-  const r = await getJSON(API + '?action=private&key=' + encodeURIComponent(key), 'priv');
-  if (r.cached) { ingest(r.cached, true); afterLoad(true); }
+  const r = await getJSON(API + '?action=private&key=' + encodeURIComponent(key), 'priv-' + key);
+  if (r.cached) { S.level = r.cached.level || 'owner'; ingest(r.cached, true); addNP(); afterLoad(true); }
   const j = await r.fresh;
   if (j && j.ok === false){ toast('המפתח האישי לא תקין'); LS.set('key',''); S.priv=false; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f=>!f.priv); rebuildMaps(); render(); return; }
-  if (j && j.files){ S.files = S.files.filter(f => !f.priv); S.ytHidden = (S.ytHidden || []).filter(f => !f.priv); ingest(j, true); afterLoad(); }
+  if (j && j.files){ S.level = j.level || 'owner'; S.files = S.files.filter(f => !f.priv); S.ytHidden = (S.ytHidden || []).filter(f => !f.priv); ingest(j, true); addNP(); afterLoad(); }
  } catch(e){}
- loadStats(true);
+ if (S.level === 'owner') loadStats(true);
 }
 // הצגה / הסתרה של שיעורים מיוטיוב (נשמר במכשיר)
 const showYT = () => LS.get('yt', true) !== false;
@@ -604,7 +612,8 @@ function loadAudio(){
  }).catch(() => {});
 }
 function afterLoad(fromCache){
- if (S.priv) setTimeout(() => loadStats(), 1500);
+ addNP();
+ if (S.priv && S.level === 'owner') setTimeout(() => loadStats(), 1500);
  applyYT();
  if (AUDIO && AUDIO.size) for (const f of S.files) if (f.type === 'y' && AUDIO.has(f.id)) f.aud = 1;
  loadAudio();
@@ -723,7 +732,7 @@ function renderHome(){
  const topics = [...S.topics.entries()].sort((a,b) => b[1]-a[1]);
  const rec = RECENT.slice(0,4).map(id => S.files.find(f => f.id === id)).filter(Boolean);
  let h = `<div class="callout"><p>יש לכם מה להגיד? משהו לא במקום? יש לכם שיעורים נוספים בדרייב שאפשר לשתף עם הציבור? יש שיעורים באתר שלא אמורים להתפרסם?</p><button data-msg="1">שילחו הודעה למנהל האתר כאן &gt;&gt;</button></div>`;
- if (S.priv) h += `<button class="more" style="margin:0 0 14px" data-go='{"v":"top"}'>📊 הכי נשמעים – נתוני האזנה</button>`;
+ if (S.priv && S.level === 'owner') h += `<button class="more" style="margin:0 0 14px" data-go='{"v":"top"}'>📊 הכי נשמעים – נתוני האזנה</button>`;
  if (rec.length) h += `<h2 class="sec">להמשיך מאיפה שעצרת</h2><div class="list">${rec.map(rowHTML).join('')}</div>`;
  h += `<h2 class="sec">נושאים</h2><div class="grid topics">${topics.map(([t,n]) => `<button class="tile" style="background:${topicColor(t)}" data-go='${esc(JSON.stringify({v:'browse',ft:t}))}'><b>${esc(t)}</b><small>${n.toLocaleString('he-IL')} שיעורים</small></button>`).join('')}</div>`;
  h += `<h2 class="sec">רבנים <small>${S.ravs.size}</small></h2><div class="grid">${ravs.slice(0,24).map(r => tile({ title:r.name, sub:`${r.n.toLocaleString('he-IL')} שיעורים`, priv:r.priv, color: topicColor([...r.topics.entries()].sort((a,b)=>b[1]-a[1])[0][0]), go:{v:'rav',r:r.name} })).join('')}</div>`;
@@ -1136,7 +1145,7 @@ const dlg = $('#keyDlg');
 $('#lockBtn').onclick = () => { $('#keyIn').value = ''; $('#keyOut').style.display = S.priv ? '' : 'none'; $('#keyNote').textContent = S.priv ? 'אתה מחובר – השיעורים האישיים מוצגים (מסומנים במנעול).' : 'עם המפתח האישי יופיעו גם השיעורים שגלויים רק לך (מסומנים במנעול).'; dlg.showModal(); };
 $('#keyCancel').onclick = () => dlg.close();
 $('#keyGo').onclick = async () => { const k = $('#keyIn').value.trim(); if (!k) return; LS.set('key', k); dlg.close(); toast('טוען את השיעורים האישיים…'); await loadPrivate(); if (S.priv) toast('השיעורים האישיים נוספו'); };
-$('#keyOut').onclick = async () => { LS.set('key',''); S.priv = false; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f => !f.priv); S.series = S.series.filter(s => !s.priv); try { (await caches.open('shiurim-data')).delete('priv'); } catch(e){} rebuildMaps(); afterLoad(); dlg.close(); toast('יצאת מהכניסה האישית'); };
+$('#keyOut').onclick = async () => { S.lastKey = LS.get('key',''); LS.set('key',''); S.priv = false; S.level = null; STATS = null; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f => !f.priv); S.series = S.series.filter(s => !s.priv); try { (await caches.open('shiurim-data')).delete('priv-' + (S.lastKey || '')); } catch(e){} rebuildMaps(); afterLoad(); dlg.close(); toast('יצאת מהכניסה האישית'); };
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
 
 /* ---------- התחלה ---------- */

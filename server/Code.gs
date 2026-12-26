@@ -388,8 +388,11 @@ function doGet(e) {
   const action = p.action || 'index';
   if (action === 'index') return raw_(fileFor_('PUBLIC_FILE', 'index-public.json').getBlob().getDataAsString());
   if (action === 'private') {
-    if (!checkKey_(p.key)) return json_({ ok: false, error: 'מפתח שגוי' });
-    return raw_(fileFor_('PRIVATE_FILE', 'index-private.json').getBlob().getDataAsString());
+    const level = checkKey_(p.key);
+    if (!level) return json_({ ok: false, error: 'מפתח שגוי' });
+    const txt = fileFor_('PRIVATE_FILE', 'index-private.json').getBlob().getDataAsString();
+    if (level === 'owner') return raw_(txt);
+    return json_(guestIndex_(JSON.parse(txt)));
   }
   if (action === 'status') return raw_(fileFor_('REPORT_FILE', 'crawl-report.json').getBlob().getDataAsString());
   if (action === 'ping') return json_({ ok: true });
@@ -400,9 +403,19 @@ function checkKey_(key) {
   const cache = CacheService.getScriptCache();
   const fails = Number(cache.get('key-fails') || 0);
   if (fails >= 20) return false;
-  const ok = !!key && key === props_().getProperty('PRIVATE_KEY');
-  if (!ok) cache.put('key-fails', String(fails + 1), 600);
-  return ok;
+  const level = !key ? '' : key === props_().getProperty('PRIVATE_KEY') ? 'owner' : key === (props_().getProperty('GUEST_KEY') || '207') ? 'guest' : '';
+  if (!level) cache.put('key-fails', String(fails + 1), 600);
+  return level;
+}
+// קוד אורח (207): כל השיעורים הפנימיים חוץ מהרבנים שברשימה
+const GUEST_HIDE_RAVS = ['הרב ראובן ששון', 'הרב נתניאל חייט'];
+function guestIndex_(idx) {
+  const hide = idx.series.map(function (x) { return GUEST_HIDE_RAVS.indexOf(String(x[0]).trim()) >= 0; });
+  idx.series = idx.series.map(function (x, i) { return hide[i] ? ['', '', '', '', 0, ''] : x; });
+  idx.folders = idx.folders.map(function (d) { return hide[d[2]] ? [d[0], '', d[2]] : d; });
+  idx.files = idx.files.filter(function (f) { return !hide[idx.folders[f[2]][2]]; });
+  idx.level = 'guest';
+  return idx;
 }
 
 function raw_(s) { return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON); }
