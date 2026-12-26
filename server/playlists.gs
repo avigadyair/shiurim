@@ -137,3 +137,30 @@ function playlistTriggers_() {
   ScriptApp.newTrigger('checkNewPlaylists').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(8).inTimezone('Asia/Jerusalem').create();
   ScriptApp.newTrigger('applyApprovedPlaylists').timeBased().everyDays(1).atHour(5).inTimezone('Asia/Jerusalem').create();
 }
+
+/* ---------- עזר: רשימת הפלייליסטים של ערוצים (לקובץ בדרייב, לצורך מיון) ---------- */
+function dumpChannels() {
+  const list = props_().getProperty('DUMP_CHANNELS') || '';
+  const out = [];
+  list.split(/\s+/).filter(String).forEach(function (h) {
+    let cid = h;
+    try {
+      if (!/^UC[\w-]{20,}$/.test(h)) { const c = YouTube.Channels.list('id,snippet', { forHandle: h.replace(/^@/, '') }); cid = c.items[0].id; }
+      const ch = YouTube.Channels.list('snippet,statistics,contentDetails', { id: cid }).items[0];
+      const pls = []; let page = '';
+      for (let n = 0; n < 20; n++) {
+        const r = YouTube.Playlists.list('snippet,contentDetails', { channelId: cid, maxResults: 50, pageToken: page });
+        (r.items || []).forEach(function (p) { pls.push({ id: p.id, t: p.snippet.title, n: p.contentDetails.itemCount }); });
+        page = r.nextPageToken; if (!page) break;
+      }
+      // דוגמאות שמות שיעורים (לזיהוי הרב)
+      pls.forEach(function (p, i) {
+        if (i > 400 || !p.n) return;
+        try { const it = YouTube.PlaylistItems.list('snippet', { playlistId: p.id, maxResults: 4 }); p.s = (it.items || []).map(function (x) { return x.snippet.title; }); } catch (e) {}
+      });
+      out.push({ handle: h, id: cid, title: ch.snippet.title, videos: ch.statistics.videoCount, uploads: ch.contentDetails.relatedPlaylists.uploads, playlists: pls });
+    } catch (e) { out.push({ handle: h, error: String(e) }); }
+  });
+  write_('DUMP_FILE', 'channels-dump.json', out);
+  return out.map(function (c) { return c.title + ': ' + (c.playlists ? c.playlists.length : c.error); }).join(' | ');
+}
