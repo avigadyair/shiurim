@@ -1,5 +1,6 @@
 import json,re,collections
-d=json.load(open('dump.json'))
+import os
+d=json.load(open(os.environ.get('DUMP','dump.json')))
 RAV=re.compile(r'(?:^|[\s|\-–(:])((?:ה?רב|הגאון|רבי|חכם)\s+[\u05D0-\u05EA"\'׳״]+(?:[ \-][\u05D0-\u05EA"\'׳״]+){0,2})')
 STOP={'זצ"ל','זצוק"ל','שליט"א',"שליט''א",'זצ"ל.','|','תשפ"ה','תשפ"ד','תשפ"ו','סדרת','שיעור'}
 def grav(t):
