@@ -1,7 +1,7 @@
 /* ---------- פלייליסטים חדשים בערוצי היוטיוב (בדיקה שבועית + אישור בגיליון) ----------
- * checkNewPlaylists – פעם בשבוע: עובר על כל הערוצים שיש מהם פלייליסטים בגיליון, ומוסיף ללשונית
- *   "פלייליסטים חדשים" כל פלייליסט שעוד לא נבדק. שולח מייל + הודעה ללוח הניהול.
- * applyApprovedPlaylists – כל יום: שורה שכתוב בה "כן" בעמודה "להכניס?" נכנסת לגיליון המקורות.
+ * checkNewPlaylists – פעם בשבוע: פלייליסט חדש שמתאים לכללים (רב אחד שזוהה, בעברית, בלי מילים מוחרגות,
+ *   לא לנשים, לא אירוע/כמה רבנים) נכנס אוטומטית. מה שלא זוהה בו רב נרשם בלשונית לבדיקה. מייל + הודעה ללוח.
+ * applyApprovedPlaylists – כל יום: שורה שכתוב בה "כן" בעמודה "להכניס?" (ושם רב) נכנסת לגיליון המקורות.
  * installPlaylistTriggers – להריץ פעם אחת.
  */
 const NEWPL_SHEET = 'פלייליסטים חדשים';
@@ -23,11 +23,11 @@ function newPlSheet_() {
 // הערוצים: לפי הפלייליסטים שכבר בגיליון (מזהה ערוץ ← שם המקור מעמודת ההערה)
 function ytChannels_() {
   const rows = SpreadsheetApp.openById(SHEET_ID).getSheets()[0].getDataRange().getValues().slice(1);
-  const known = new Set(), srcOf = {};
+  const known = new Set(), srcOf = {}, ravOf = {}, privOf = {};
   rows.forEach(function (r) {
     const id = (String(r[3]).match(/[?&]list=([A-Za-z0-9_-]{10,})/) || [])[1];
     if (!id) return;
-    known.add(id);
+    known.add(id); ravOf[id] = String(r[0]).trim(); privOf[id] = /^(כן|פנימי)$/.test(String(r[4]).trim());
     srcOf[id] = (String(r[7]).match(/יוטיוב\s*[–-]\s*([^(]+?)\s*(\(|$)/) || [])[1] || '';
   });
   const cache = read_('PL_CHAN_FILE', 'playlist-channels.json'); // playlistId -> channelId
@@ -45,9 +45,12 @@ function ytChannels_() {
   known.forEach(function (id) {
     const c = cache[id]; if (!c || c === '-') return;
     const cid = c.split('|')[0];
-    ch[cid] = ch[cid] || { id: cid, title: c.split('|').slice(1).join('|'), src: '' };
+    ch[cid] = ch[cid] || { id: cid, title: c.split('|').slice(1).join('|'), src: '', ravs: {}, priv: true };
     if (srcOf[id] && !ch[cid].src) ch[cid].src = srcOf[id];
+    if (ravOf[id]) ch[cid].ravs[ravOf[id]] = 1;
+    if (!privOf[id]) ch[cid].priv = false;
   });
+  Object.values(ch).forEach(function (c) { const r = Object.keys(c.ravs); c.rav = r.length === 1 ? r[0] : ''; });
   return { known: known, channels: Object.values(ch) };
 }
 
@@ -79,34 +82,64 @@ function checkNewPlaylists() {
           if (first) return; // בהרצה הראשונה רק מסמנים את מה שכבר קיים
           const t = p.snippet.title, cnt = (p.contentDetails && p.contentDetails.itemCount) || 0;
           if (!cnt) return;
-          let auto = '';
-          if (!/[\u05D0-\u05EA]/.test(t)) auto = 'לא (באנגלית)';
-          else if (excl.some(function (w) { return w && t.indexOf(w) >= 0; })) auto = 'לא (מילה מוחרגת)';
-          out.push([today, c.src || c.title, t, cnt, 'https://www.youtube.com/playlist?list=' + p.id, guessRav_(t), '', auto ? 'לא' : '', auto ? auto.replace(/^לא /, '') : '']);
+          const link = 'https://www.youtube.com/playlist?list=' + p.id;
+          let why = '';
+          if (!/[\u05D0-\u05EA]/.test(t)) why = 'באנגלית';
+          else if (excl.some(function (w) { return w && t.indexOf(w) >= 0; })) why = 'מילה מוחרגת';
+          else if (WOMEN_RE.test(t)) why = 'שיעורים לנשים/בנות';
+          else if (MULTI_RE.test(t)) why = 'כמה רבנים / אירוע';
+          if (why) { out.push([today, c.src || c.title, t, cnt, link, '', '', 'לא', 'לא נכנס: ' + why]); return; }
+          let rav = guessRav_(t);
+          if (!rav) { try { const it = YouTube.PlaylistItems.list('snippet', { playlistId: p.id, maxResults: 5 }); rav = commonRav_((it.items || []).map(function (x) { return x.snippet.title; })); } catch (e) {} }
+          if (!rav) rav = c.rav;
+          if (rav) { out.push([today, c.src || c.title, t, cnt, link, rav, guessTopic_(t), 'כן', '', c.priv ? 'כן' : '']); }
+          else out.push([today, c.src || c.title, t, cnt, link, '', guessTopic_(t), '', 'לבדוק: לא זוהה רב']);
         });
         page = r.nextPageToken; if (!page) break;
       }
     });
     seen._init = 1;
     write_('PL_SEEN_FILE', 'playlists-seen.json', seen);
+    const privFlag = {}; out.forEach(function (r) { if (r.length > 9) { privFlag[r[4]] = r[9]; r.length = 9; } });
     if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, out[0].length).setValues(out);
-    const fresh = out.filter(function (r) { return !r[7]; });
-    if (fresh.length) notifyNewPlaylists_(fresh);
+    const added = out.filter(function (r) { return r[7] === 'כן'; }), check = out.filter(function (r) { return !r[7]; });
+    if (added.length) applyApprovedPlaylists(privFlag);
+    if (added.length || check.length) notifyNewPlaylists_(added, check);
     return first ? 'הרצה ראשונה: סומנו הפלייליסטים הקיימים' : ('נמצאו ' + out.length + ' פלייליסטים חדשים');
   } finally { lock.releaseLock(); }
 }
 
-function notifyNewPlaylists_(rows) {
+function notifyNewPlaylists_(added, check) {
   const url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit#gid=' + newPlSheet_().getSheetId();
-  const list = rows.slice(0, 40).map(function (r) { return '• ' + r[1] + ': ' + r[2] + ' (' + r[3] + ' שיעורים)' + (r[5] ? ' – ' + r[5] : ''); }).join('\n');
-  const text = 'נמצאו ' + rows.length + ' פלייליסטים חדשים בערוצי היוטיוב:\n\n' + list + (rows.length > 40 ? '\n…' : '') +
-    '\n\nלאישור: בלשונית "פלייליסטים חדשים" בגיליון המקורות לכתוב "כן" בעמודה "להכניס?" (ולתקן את שם הרב אם צריך). מה שאושר ייכנס לאתר תוך יום.\n' + url;
-  try { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'מאגר שיעורים – ' + rows.length + ' פלייליסטים חדשים לאישור', body: text, name: 'מאגר שיעורים' }); } catch (e) {}
+  const line = function (r) { return '• ' + r[1] + ': ' + r[2] + ' (' + r[3] + ' שיעורים)' + (r[5] ? ' – ' + r[5] : ''); };
+  let text = '';
+  if (added.length) text += 'נוספו לאתר ' + added.length + ' פלייליסטים חדשים:\n' + added.slice(0, 40).map(line).join('\n') + (added.length > 40 ? '\n…' : '') + '\n\n';
+  if (check.length) text += 'לא זוהה רב ב-' + check.length + ' פלייליסטים (לא נכנסו). אפשר לכתוב שם רב ו"כן" בלשונית "פלייליסטים חדשים":\n' + check.slice(0, 30).map(line).join('\n') + '\n\n';
+  text += url;
+  try { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'מאגר שיעורים – פלייליסטים חדשים ביוטיוב', body: text, name: 'מאגר שיעורים' }); } catch (e) {}
   try { UrlFetchApp.fetch(HUB_MSG, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ app: 'shiurim', name: 'בדיקה שבועית – פלייליסטים חדשים', text: text, page: url }) }); } catch (e) {}
 }
 
-function applyApprovedPlaylists() {
+const WOMEN_RE = /בנות|אולפנ|מדרש(ה|ת)\s|לנשים|נשים|לאמהות|נשות/;
+const MULTI_RE = /רבנים שונים|מגוון רבנים|פאנל|ערב עיון|יום עיון|כנס|שירה|שירים|ניגון|קליפ|הספד|אזכרה|טקס|סיום מסכת|כינוס|מסיבת|התוועד|התועד|ראיון|שאלות ותשובות עם/;
+function commonRav_(titles) {
+  const c = {}; titles.forEach(function (t) { const r = guessRav_(t); if (r) c[r] = (c[r] || 0) + 1; });
+  const best = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0];
+  return best && c[best] >= Math.max(2, Math.ceil(titles.length / 2)) ? best : '';
+}
+function guessTopic_(t) {
+  const T = [['פרשת השבוע', /פרש(ת|ה|ות) השבוע|פרשת\s/], ['גמרא', /מסכת|גמרא|תלמוד|דף יומי|סוגי/], ['הלכה', /הלכ|שולחן ערוך|משנה ברורה|שו"ת|כשרות|שבת\b/],
+    ['מועדים', /חנוכה|פורים|פסח|סוכות|שבועות|ראש השנה|יום כיפור|אלול|ספירת|בין המצרים|ט"ו בשבט|יום העצמאות|מועד/], ['תפילה', /תפיל|סידור/],
+    ['תנ"ך', /תנ"ך|תנך|בראשית|שמות|ויקרא|במדבר|דברים|יהושע|שופטים|שמואל|מלכים|ישעיה|ירמיה|יחזקאל|תרי עשר|תהלים|משלי|איוב|מגיל|רות|קהלת|אסתר|דניאל|עזרא|נחמיה|דברי הימים|נביא/],
+    ['חסידות', /חסידות|תניא|ליקוטי מוהר|שפת אמת|נתיבות שלום|בעל שם טוב/], ['מוסר', /מוסר|מסילת ישרים|חובות הלבבות|אורחות צדיקים/],
+    ['אמונה', /אמונה|אורות|הרב קוק|הראי"ה|מהר"ל|כוזרי|מחשבה|רמח"ל|נצח ישראל|גבורות/], ['זוגיות ומשפחה', /זוגיות|חינוך ילדים|משפחה|הורות/]];
+  for (let i = 0; i < T.length; i++) if (T[i][1].test(t)) return T[i][0];
+  return '';
+}
+
+function applyApprovedPlaylists(privFlag) {
+  privFlag = (privFlag && typeof privFlag === 'object' && !privFlag.triggerUid) ? privFlag : {};
   const sh = newPlSheet_();
   const n = sh.getLastRow() - 1; if (n < 1) return 'אין';
   const vals = sh.getRange(2, 1, n, NEWPL_HEAD.length).getValues();
@@ -115,16 +148,16 @@ function applyApprovedPlaylists() {
   let added = 0;
   vals.forEach(function (r, i) {
     const ans = String(r[7]).trim(), status = String(r[8]).trim();
-    if (status === 'נוסף' || status === 'נדחה') return;
-    if (ans === 'לא') { sh.getRange(i + 2, 9).setValue(status ? status : 'נדחה'); return; }
+    if (/^(נוסף|נדחה)/.test(status)) return;
+    if (ans === 'לא') { sh.getRange(i + 2, 9).setValue(/^לא נכנס/.test(status) ? status.replace(/^לא נכנס/, 'נדחה') : 'נדחה'); return; }
     if (ans !== 'כן') return;
     if (!String(r[5]).trim()) { sh.getRange(i + 2, 9).setValue('חסר שם רב'); return; }
     if (!have.has(r[4])) {
       const d = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd');
-      main.appendRow([String(r[5]).trim(), String(r[2]).trim(), String(r[6]).trim(), r[4], '', '', '', 'יוטיוב – ' + r[1] + ' (' + d + ')']);
+      main.appendRow([String(r[5]).trim(), String(r[2]).trim(), String(r[6]).trim(), r[4], privFlag[r[4]] || 'לא', 'כן', 'רב אחד', 'יוטיוב – ' + r[1] + ' (' + d + ')']);
       have.add(r[4]); added++;
     }
-    sh.getRange(i + 2, 9).setValue('נוסף');
+    sh.getRange(i + 2, 9).setValue(privFlag[r[4]] !== undefined ? 'נוסף אוטומטית' : 'נוסף');
   });
   return 'נוספו ' + added;
 }
