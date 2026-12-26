@@ -444,6 +444,7 @@ function setup() {
   if (!props_().getProperty('PRIVATE_KEY')) props_().setProperty('PRIVATE_KEY', 'yair-' + Utilities.getUuid().slice(0, 8));
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('crawlStep').timeBased().everyMinutes(10).create();
+  playlistTriggers_();
   write_('STATE_FILE', 'crawl-state.json', {});
   return crawlStep();
 }
