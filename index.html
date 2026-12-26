@@ -303,7 +303,7 @@ function hasWord(hay, w){
 }
 
 /* ---------- נושאים וצבעים ---------- */
-const TOPIC_COLORS = {'אמונה':'#c4623a','תנ"ך':'#3f6f8b','מוסר':'#6d7f3a','זוגיות ומשפחה':'#b0476b','חסידות':'#8a5a2b','תפילה':'#4c6aa3','צבא':'#56664f','קבלה':'#5a4a8a','גמרא':'#2f5551','הלכה':'#7a6a3b','מועדים':'#b9822b','העשרה/אחר':'#6b6b6b'};
+const TOPIC_COLORS = {'אמונה':'#c4623a','תנ"ך':'#3f6f8b','מוסר':'#6d7f3a','זוגיות ומשפחה':'#b0476b','חסידות':'#8a5a2b','תפילה':'#4c6aa3','צבא':'#56664f','קבלה':'#5a4a8a','פנימיות':'#5a4a8a','גמרא':'#2f5551','הלכה':'#7a6a3b','מועדים':'#b9822b','העשרה/אחר':'#6b6b6b'};
 const topicColor = t => TOPIC_COLORS[t] || '#2f5551';
 
 /* ---------- מצב ---------- */
@@ -325,6 +325,7 @@ const BOOK_INDEX = []; // [{name, path:[...], topic, keys:[norm strings], strict
   }
  };
  BOOK_TREE.forEach(n => walk(n, [], n.topic));
+ BOOK_INDEX.forEach(b => { if (b.path[0] === 'קבלה') b.kabP = 1; });
 })();
 const CTX = ['פרשת','פרשה','מסכת','מס','ספר','מגילת','הלכות','פרק'];
 const reEsc = k => k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -402,7 +403,8 @@ function ingest(idx, priv){
   // נושא: לפי הספר שמזוהה בשם השיעור או בתיקייה, ואם אין – לפי הנושא שבגיליון
   const own = fb.length ? fb.concat(fo.own) : fo.own;
   let topic = (own[0] && own[0].topic) || se.topic || (books[0] && books[0].topic) || 'העשרה/אחר';
-  const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf, src:se.src };
+  const kab = topic === 'קבלה' || topic === 'פנימיות' || (own[0] ? !!own[0].kabP : (!se.topic && books[0] && !!books[0].kabP)); if (kab) topic = KAB_LABEL();
+  const f = { id:r[0], name:r[1], type:r[3], kb:r[4], dur:r[5], date:r[6], rk:r[7]||'', rav:se.rav, series:se.title, topic, path:fo.path, priv, books, via:se.via, conf:se.conf, src:se.src, kab };
   f.hay = norm([f.rav, f.via, f.src, f.path.join(' '), f.name, f.topic].join(' '));
   f.nname = nname; if (!/[\u05D0-\u05EA]/.test(raw)) { f.prettyRaw = raw; f.base = seq ? r[1] : r[1].replace(/ – שיעור \d+$/, ''); f.seq = seq; }
   // שיעורים של רבנים אחרים שנמצאים בתוך תיקיית הרב זלמן גופין
@@ -469,7 +471,20 @@ function confRavs(){
   f.also = RENAME[f.also] || f.also; if (HIDE_RAV.has(f.also) || /^הרב הראשי/.test(f.also || '')) f.also = '';
  }
 }
+// קבלה: במאגר הכללי – בתוך "אמונה" / "מחשבה ואמונה"; במאגר הפרטי – קטגוריה בשם "פנימיות"
+const PRIV_ON = () => S.files.some(f => f.priv);
+const KAB_LABEL = () => PRIV_ON() ? 'פנימיות' : 'אמונה';
+const KAB_NODE = BOOK_TREE.find(n => n.topic === 'קבלה'), MACH_NODE = BOOK_TREE.find(n => n.n === 'מחשבה ואמונה'), MACH_C = MACH_NODE.c.slice();
+function applyKab(){
+ const on = PRIV_ON(), lab = on ? 'פנימיות' : 'אמונה';
+ for (const f of S.files) if (f.kab) f.topic = lab;
+ const i = BOOK_TREE.indexOf(KAB_NODE);
+ if (on){ KAB_NODE.n = 'פנימיות'; MACH_NODE.c = MACH_C.slice(); if (i < 0) BOOK_TREE.splice(BOOK_TREE.indexOf(MACH_NODE) + 3, 0, KAB_NODE); }
+ else { if (i >= 0) BOOK_TREE.splice(i, 1); MACH_NODE.c = MACH_C.concat(KAB_NODE.c); }
+ BOOK_INDEX.forEach(b => { if (b.path[0] === 'קבלה' || b.path[0] === 'פנימיות' || b.kabP){ b.kabP = 1; b.topic = lab; b.path = [on ? 'פנימיות' : 'מחשבה ואמונה'].concat(b.path.slice(1)); } });
+}
 function rebuildMaps(){
+ applyKab();
  confRavs();
  S.ravs = new Map(); S.topics = new Map(); S.books = new Map();
  for (const f of S.files){
