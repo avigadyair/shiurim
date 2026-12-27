@@ -23,11 +23,11 @@ function newPlSheet_() {
 // הערוצים: לפי הפלייליסטים שכבר בגיליון (מזהה ערוץ ← שם המקור מעמודת ההערה)
 function ytChannels_() {
   const rows = SpreadsheetApp.openById(SHEET_ID).getSheets()[0].getDataRange().getValues().slice(1);
-  const known = new Set(), srcOf = {}, ravOf = {}, privOf = {};
+  const known = new Set(), srcOf = {}, ravOf = {}, privOf = {}, ravCount = {};
   rows.forEach(function (r) {
     const id = (String(r[3]).match(/[?&]list=([A-Za-z0-9_-]{10,})/) || [])[1];
     if (!id) return;
-    known.add(id); ravOf[id] = String(r[0]).trim(); privOf[id] = String(r[4]).trim() || 'לא';
+    known.add(id); ravCount[String(r[0]).trim()] = (ravCount[String(r[0]).trim()] || 0) + 1; ravOf[id] = String(r[0]).trim(); privOf[id] = String(r[4]).trim() || 'לא';
     srcOf[id] = (String(r[7]).match(/יוטיוב\s*[–-]\s*([^(]+?)\s*(\(|$)/) || [])[1] || '';
   });
   const cache = read_('PL_CHAN_FILE', 'playlist-channels.json'); // playlistId -> channelId
@@ -52,7 +52,7 @@ function ytChannels_() {
   });
   Object.values(ch).forEach(function (c) { const r = Object.keys(c.ravs); c.rav = r.length === 1 ? r[0] : '';
     c.level = Object.keys(c.levels).sort(function (a, b) { return c.levels[b] - c.levels[a]; })[0] || 'לא'; });
-  return { known: known, channels: Object.values(ch) };
+  return { known: known, channels: Object.values(ch), ravCount: ravCount };
 }
 
 function guessRav_(title) {
@@ -93,7 +93,9 @@ function checkNewPlaylists() {
           let rav = guessRav_(t);
           if (!rav) { try { const it = YouTube.PlaylistItems.list('snippet', { playlistId: p.id, maxResults: 5 }); rav = commonRav_((it.items || []).map(function (x) { return x.snippet.title; })); } catch (e) {} }
           if (!rav) rav = c.rav;
-          if (rav) { out.push([today, c.src || c.title, t, cnt, link, rav, guessTopic_(t), 'כן', '', c.level]); }
+          // נכנס אוטומטית רק רב שכבר מוכר במאגר (לפחות 2 סדרות); אחרת – לבדיקה
+          if (rav && (info.ravCount[rav] || 0) >= 2) { out.push([today, c.src || c.title, t, cnt, link, rav, guessTopic_(t), 'כן', '', c.level]); }
+          else if (rav) out.push([today, c.src || c.title, t, cnt, link, rav, guessTopic_(t), '', 'לבדוק: רב חדש / לא ודאי']);
           else out.push([today, c.src || c.title, t, cnt, link, '', guessTopic_(t), '', 'לבדוק: לא זוהה רב']);
         });
         page = r.nextPageToken; if (!page) break;
@@ -123,7 +125,7 @@ function notifyNewPlaylists_(added, check) {
 }
 
 const WOMEN_RE = /בנות|אולפנ|מדרש(ה|ת)\s|לנשים|נשים|לאמהות|נשות/;
-const MULTI_RE = /רבנים שונים|מגוון רבנים|פאנל|ערב עיון|יום עיון|כנס|שירה|שירים|ניגון|קליפ|הספד|אזכרה|טקס|סיום מסכת|כינוס|מסיבת|התוועד|התועד|ראיון|שאלות ותשובות עם/;
+const MULTI_RE = /השקת|הלווי|הילולת|רבני הישיבה|רבני ישיבת|ימי עיון|הכנה רוחנית|תדמית|ברכות והמלצות|לילדים|פניות|בין הזמנים|הקראת|רבנים שונים|מגוון רבנים|פאנל|ערב עיון|יום עיון|כנס|שירה|שירים|ניגון|קליפ|הספד|אזכרה|טקס|סיום מסכת|כינוס|מסיבת|התוועד|התועד|ראיון|שאלות ותשובות עם/;
 function commonRav_(titles) {
   const c = {}; titles.forEach(function (t) { const r = guessRav_(t); if (r) c[r] = (c[r] || 0) + 1; });
   const best = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0];
