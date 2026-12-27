@@ -52,7 +52,8 @@ function sources_() {
     out.push({
       row: i + 2, rav: String(r[0]).trim(), series: String(r[1]).trim(), topic: String(r[2]).trim(),
       id: m[1], rk: rk, isFile: /file\/d\//.test(url), yt: yt ? 1 : 0,
-      priv: /^(כן|v|✓|true|פנימי)$/i.test(String(r[4]).trim()),
+      priv: /^(כן|v|✓|true|פנימי|אישי)$/i.test(String(r[4]).trim()),
+      own: /^אישי$/.test(String(r[4]).trim()),
       multi: String(r[6]).trim() === 'כמה רבנים',
       conf: /כנס/.test(String(r[6])),
       titled: /רק עם כותרת/.test(String(r[7])),
@@ -106,7 +107,7 @@ function startCrawl_() {
 function refreshSettings_(st) { st.excl = exclusions_(); st.alias = aliases_(); st.fnames = folderNames_(); st.canon = 0; }
 
 function addSource_(st, s) {
-  const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0, src: s.src || '' }) - 1;
+  const si = st.series.push({ rav: s.rav, rav0: s.rav, title: s.series, topic: s.topic, priv: s.priv ? 1 : 0, own: s.own ? 1 : 0, row: s.row, id: s.id, base: s.id, conf: s.conf ? 1 : 0, titled: s.titled ? 1 : 0, src: s.src || '' }) - 1;
   if (s.isFile) { st.queue.push({ single: 1, id: s.id, rk: s.rk, si: si, fi: -1 }); return; }
   if (s.yt) { const yfi = st.folders.push([-1, s.series || s.rav, si]) - 1; st.queue.push({ yt: 1, id: s.id, si: si, fi: yfi }); return; }
   const fi = st.folders.push([-1, s.series || s.rav, si]) - 1;
@@ -125,7 +126,7 @@ function applySheet_() {
     const s = byId[x.base];
     x.hide = s ? 0 : 1; // מקור שנמחק או סומן "פעיל: לא"
     if (!s) return;
-    x.priv = s.priv ? 1 : 0; x.conf = s.conf ? 1 : 0;
+    x.priv = s.priv ? 1 : 0; x.own = s.own ? 1 : 0; x.conf = s.conf ? 1 : 0;
     if (x.via) x.rav = x.rav0; else { x.rav = s.rav; x.title = s.series; x.topic = s.topic; x.src = s.src || ''; }
   });
   refreshSettings_(st);
@@ -267,7 +268,7 @@ function handle_(st, q, r) {
         if (m) {
           const base = st.series[q.si];
           const name = cleanRav_(f.name, m);
-          const si = st.series.push({ rav: name, rav0: name, title: '', topic: base.topic, priv: base.priv, row: base.row, id: f.id, base: base.base, via: base.rav }) - 1;
+          const si = st.series.push({ rav: name, rav0: name, title: '', topic: base.topic, priv: base.priv, own: base.own || 0, row: base.row, id: f.id, base: base.base, via: base.rav }) - 1;
           const fi = st.folders.push([-1, f.name.trim(), si]) - 1;
           st.queue.push({ id: f.id, rk: f.resourceKey || '', si: si, fi: fi, depth: q.depth + 1, multi: 0 });
         } else if (q.depth < 2) {
@@ -355,7 +356,7 @@ function build_(st, priv) {
   st.folders.forEach(function (d, i) {
     if (!used[i]) return;
     const s = d[2], x = st.series[s];
-    if (smap[s] === undefined) { smap[s] = series.length; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0, x.src || '']); }
+    if (smap[s] === undefined) { smap[s] = series.length; series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0, x.src || '', x.own ? 1 : 0]); }
     let parent = d[0] === -1 ? -1 : fmap[d[0]];
     let name = (st.fnames && st.fnames[d[1]]) || d[1];
     if (d[0] === -1 && !x.via) {
@@ -410,7 +411,7 @@ function checkKey_(key) {
 // קוד אורח (207): כל השיעורים הפנימיים חוץ מהרבנים שברשימה
 const GUEST_HIDE_RAVS = ['הרב ראובן ששון', 'הרב נתניאל חייט'];
 function guestIndex_(idx) {
-  const hide = idx.series.map(function (x) { return GUEST_HIDE_RAVS.indexOf(String(x[0]).trim()) >= 0; });
+  const hide = idx.series.map(function (x) { return x[6] === 1 || GUEST_HIDE_RAVS.indexOf(String(x[0]).trim()) >= 0; });
   idx.series = idx.series.map(function (x, i) { return hide[i] ? ['', '', '', '', 0, ''] : x; });
   idx.folders = idx.folders.map(function (d) { return hide[d[2]] ? [d[0], '', d[2]] : d; });
   idx.files = idx.files.filter(function (f) { return !hide[idx.folders[f[2]][2]]; });

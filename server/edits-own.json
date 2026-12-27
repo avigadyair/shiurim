@@ -1,0 +1,8 @@
+[
+ ["      priv: /^(כן|v|✓|true|פנימי)$/i.test(String(r[4]).trim()),", "      priv: /^(כן|v|✓|true|פנימי|אישי)$/i.test(String(r[4]).trim()),\n      own: /^אישי$/.test(String(r[4]).trim()),"],
+ ["priv: s.priv ? 1 : 0, row: s.row, id: s.id, base: s.id,", "priv: s.priv ? 1 : 0, own: s.own ? 1 : 0, row: s.row, id: s.id, base: s.id,"],
+ ["    x.priv = s.priv ? 1 : 0; x.conf = s.conf ? 1 : 0;", "    x.priv = s.priv ? 1 : 0; x.own = s.own ? 1 : 0; x.conf = s.conf ? 1 : 0;"],
+ ["topic: base.topic, priv: base.priv, row: base.row,", "topic: base.topic, priv: base.priv, own: base.own || 0, row: base.row,"],
+ ["series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0, x.src || '']);", "series.push([x.rav, x.title, x.topic, x.via || '', x.conf ? 1 : 0, x.src || '', x.own ? 1 : 0]);"],
+ ["  const hide = idx.series.map(function (x) { return GUEST_HIDE_RAVS.indexOf(String(x[0]).trim()) >= 0; });", "  const hide = idx.series.map(function (x) { return x[6] === 1 || GUEST_HIDE_RAVS.indexOf(String(x[0]).trim()) >= 0; });"]
+]
