@@ -27,7 +27,7 @@ function ytChannels_() {
   rows.forEach(function (r) {
     const id = (String(r[3]).match(/[?&]list=([A-Za-z0-9_-]{10,})/) || [])[1];
     if (!id) return;
-    known.add(id); ravOf[id] = String(r[0]).trim(); privOf[id] = /^(כן|פנימי)$/.test(String(r[4]).trim());
+    known.add(id); ravOf[id] = String(r[0]).trim(); privOf[id] = String(r[4]).trim() || 'לא';
     srcOf[id] = (String(r[7]).match(/יוטיוב\s*[–-]\s*([^(]+?)\s*(\(|$)/) || [])[1] || '';
   });
   const cache = read_('PL_CHAN_FILE', 'playlist-channels.json'); // playlistId -> channelId
@@ -45,12 +45,13 @@ function ytChannels_() {
   known.forEach(function (id) {
     const c = cache[id]; if (!c || c === '-') return;
     const cid = c.split('|')[0];
-    ch[cid] = ch[cid] || { id: cid, title: c.split('|').slice(1).join('|'), src: '', ravs: {}, priv: true };
+    ch[cid] = ch[cid] || { id: cid, title: c.split('|').slice(1).join('|'), src: '', ravs: {}, levels: {} };
     if (srcOf[id] && !ch[cid].src) ch[cid].src = srcOf[id];
     if (ravOf[id]) ch[cid].ravs[ravOf[id]] = 1;
-    if (!privOf[id]) ch[cid].priv = false;
+    ch[cid].levels[privOf[id]] = (ch[cid].levels[privOf[id]] || 0) + 1;
   });
-  Object.values(ch).forEach(function (c) { const r = Object.keys(c.ravs); c.rav = r.length === 1 ? r[0] : ''; });
+  Object.values(ch).forEach(function (c) { const r = Object.keys(c.ravs); c.rav = r.length === 1 ? r[0] : '';
+    c.level = Object.keys(c.levels).sort(function (a, b) { return c.levels[b] - c.levels[a]; })[0] || 'לא'; });
   return { known: known, channels: Object.values(ch) };
 }
 
@@ -92,7 +93,7 @@ function checkNewPlaylists() {
           let rav = guessRav_(t);
           if (!rav) { try { const it = YouTube.PlaylistItems.list('snippet', { playlistId: p.id, maxResults: 5 }); rav = commonRav_((it.items || []).map(function (x) { return x.snippet.title; })); } catch (e) {} }
           if (!rav) rav = c.rav;
-          if (rav) { out.push([today, c.src || c.title, t, cnt, link, rav, guessTopic_(t), 'כן', '', c.priv ? 'כן' : '']); }
+          if (rav) { out.push([today, c.src || c.title, t, cnt, link, rav, guessTopic_(t), 'כן', '', c.level]); }
           else out.push([today, c.src || c.title, t, cnt, link, '', guessTopic_(t), '', 'לבדוק: לא זוהה רב']);
         });
         page = r.nextPageToken; if (!page) break;
