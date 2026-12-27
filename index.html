@@ -13,6 +13,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מאגר שיעורים">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Karantina:wght@700&family=Rubik:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
@@ -191,6 +195,13 @@ dialog .row2 .go{background:var(--pine);color:#f6efe2}
 .toast.on{opacity:1;transform:none}
 .skel{height:64px;border-radius:var(--r2);background:linear-gradient(90deg,var(--card),var(--paper2),var(--card));background-size:200% 100%;animation:sh 1.2s infinite}
 @keyframes sh{to{background-position:-200% 0}}
+#iosHint{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;background:var(--card);color:var(--ink);border-radius:22px;padding:16px 18px 14px;box-shadow:0 18px 50px #0006;transform:translateY(140%);transition:transform .35s ease;max-width:520px;margin:0 auto}
+#iosHint.on{transform:none}
+#iosHint b{font-size:17px;display:block;margin-bottom:6px}
+#iosHint ol{margin:6px 0 0;padding-inline-start:20px;line-height:1.7;font-size:15px}
+#iosHint .x{position:absolute;top:8px;left:10px;border:0;background:none;font-size:22px;color:var(--mute);cursor:pointer}
+#iosHint .sh{display:inline-block;vertical-align:-4px}
+#iosHint .ok{margin-top:10px;border:0;border-radius:999px;background:var(--pine,#24413f);color:#fff;padding:8px 18px;font:inherit;font-size:15px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1151,6 +1162,28 @@ $('#lockBtn').onclick = () => { $('#keyIn').value = ''; $('#keyOut').style.displ
 $('#keyCancel').onclick = () => dlg.close();
 $('#keyGo').onclick = async () => { const k = $('#keyIn').value.trim(); if (!k) return; LS.set('key', k); dlg.close(); toast('טוען את השיעורים האישיים…'); await loadPrivate(); if (S.priv) toast('השיעורים האישיים נוספו'); };
 $('#keyOut').onclick = async () => { S.lastKey = LS.get('key',''); LS.set('key',''); S.priv = false; S.level = null; STATS = null; $('#lockBtn').classList.remove('on'); S.files = S.files.filter(f => !f.priv); S.series = S.series.filter(s => !s.priv); try { (await caches.open('shiurim-data')).delete('priv-' + (S.lastKey || '')); } catch(e){} rebuildMaps(); afterLoad(); dlg.close(); toast('יצאת מהכניסה האישית'); };
+/* הדרכה למשתמשי אייפון: הוספה למסך הבית (מופיעה פעם אחת, רק כשהאתר לא פתוח כבר כאפליקציה) */
+function iosHint(){
+ try {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (!ios || standalone || LS.get('iosHint', 0) >= 2 || window.AppHub && AppHub.native) return;
+  const inApp = /WhatsApp|FBAN|FBAV|Instagram|Line\/|Telegram|CriOS|FxiOS|EdgiOS|GSA\//.test(ua);
+  const share = '<svg class="sh" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+  const el = document.createElement('div'); el.id = 'iosHint'; el.setAttribute('role', 'dialog');
+  el.innerHTML = '<button class="x" aria-label="סגירה">×</button><b>📱 להתקין את מאגר השיעורים באייפון</b>' + (inApp
+   ? '<div style="font-size:15px">כדי להוסיף את האתר למסך הבית צריך לפתוח אותו ב־<b style="display:inline;font-size:15px">Safari</b>: לחצו על ⋯ או על סמל המצפן, ובחרו "פתח ב־Safari". שם יופיע ההסבר.</div>'
+   : '<ol><li>לחצו על כפתור השיתוף ' + share + ' בתחתית המסך</li><li>גללו ובחרו <b style="display:inline;font-size:15px">"הוספה למסך הבית"</b></li><li>לחצו <b style="display:inline;font-size:15px">"הוסף"</b> – והאפליקציה על המסך</li></ol>') +
+   '<button class="ok">הבנתי</button>';
+  document.body.appendChild(el);
+  const close = forever => { el.classList.remove('on'); LS.set('iosHint', forever ? 2 : (LS.get('iosHint', 0) + 1)); setTimeout(() => el.remove(), 400); };
+  el.querySelector('.x').onclick = () => close(false);
+  el.querySelector('.ok').onclick = () => close(true);
+  setTimeout(() => el.classList.add('on'), 4000);
+ } catch(e){}
+}
+setTimeout(iosHint, 500);
 function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
 
 /* ---------- התחלה ---------- */
