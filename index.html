@@ -835,8 +835,12 @@ function applyFilters(files, v){
  return files.filter(f => (!v.fr || f.rav === v.fr || f.also === v.fr) && (!v.ft || f.topic === v.ft) && (!v.ty || f.type === v.ty) && (!L || f.books.some(b => L.has(b.node))) && (!lf || lf(minutesOf(f))));
 }
 /* סינון קבוע בראש האתר: רב / נושא / ספר או קטגוריה / אורך / סוג */
+let HF_KEY = '';
 function headerFilters(){
  const v = VIEW;
+ // הסינון לא תלוי במילות החיפוש – מחשבים מחדש רק כשהנתונים או הסינון השתנו
+ const hk = [S.files.length, S.priv, S.level, showYT(), v.fr, v.ft, v.fb, v.fl, v.ty].join('|');
+ if (hk === HF_KEY && $('#hf').innerHTML) return; HF_KEY = hk;
  const base = S.files.filter(f => !f.host);
  const cnt = (k, fn) => countBy(applyFilters(base, { ...v, [k]:'' }), fn);
  const opt = (m, cur, all, label = x => x, sort = (a,b) => b[1]-a[1]) => `<option value="">${all}</option>` + [...m.entries()].sort(sort).map(([k,n]) => `<option value="${esc(k)}"${k===cur?' selected':''}>${esc(label(k))} (${n.toLocaleString('he-IL')})</option>`).join('');
@@ -908,6 +912,7 @@ function renderFacet(base, title, v, shareTitle){
  }
  renderList(list, null, '', false, h);
 }
+const HE_CMP = new Intl.Collator('he', { numeric:true }).compare;
 function renderSearch(v){
  const P = parseQuery(v.q || '');
  const und = $('#und');
@@ -920,7 +925,7 @@ function renderSearch(v){
  if (chips.length) und.innerHTML = `<span class="note">הבנתי שאתה מחפש:</span>` + chips.map(c => `<span class="chip ${c[0]}"><i>${c[1]}</i><b>${esc(c[2])}</b></span>`).join('') + (P.words.length ? `<span class="chip free"><i>מילים</i><b>${esc(P.words.join(' '))}</b></span>` : '');
  const scored = [];
  for (const f of S.files){ if (f.host) continue; const s = matchFile(f, P); if (s) scored.push([s, f]); }
- scored.sort((a,b) => b[0]-a[0] || a[1].name.localeCompare(b[1].name, 'he', {numeric:true}));
+ scored.sort((a,b) => b[0]-a[0] || HE_CMP(a[1].name, b[1].name));
  let pre = '';
  // הרב שזוהה בחיפוש – כרטיס שמוביל לדף שלו (כל התיקיות והסדרות)
  const ravTiles = P.ravs.filter(r => S.ravs.has(r));
@@ -1118,7 +1123,7 @@ $('#nav').addEventListener('click', e => { const b = e.target.closest('.pill'); 
 let qt;
 $('#q').addEventListener('input', () => {
  const q = $('#q').value; $('#sbox').classList.toggle('has', !!q);
- clearTimeout(qt); qt = setTimeout(() => { if (q.trim()) { const push = VIEW.v !== 'search'; VIEW = { v:'search', q }; LIMIT = 60; if (push) history.pushState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); else history.replaceState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); document.querySelectorAll('#nav .pill[data-v]').forEach(b => b.setAttribute('aria-pressed','false')); render(); } else go({ v:'home' }); }, 220);
+ clearTimeout(qt); if (q.trim().length === 1) return; qt = setTimeout(() => { if (q.trim()) { const push = VIEW.v !== 'search'; VIEW = { v:'search', q }; LIMIT = 60; if (push) history.pushState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); else history.replaceState(VIEW,'','#'+encodeURIComponent(JSON.stringify(VIEW))); document.querySelectorAll('#nav .pill[data-v]').forEach(b => b.setAttribute('aria-pressed','false')); render(); } else go({ v:'home' }); }, 450);
 });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') $('#q').blur(); });
 $('#clr').onclick = () => { $('#q').value = ''; $('#sbox').classList.remove('has'); go({ v:'home' }); $('#q').focus(); };
